@@ -1,0 +1,25 @@
+# Architecture decisions
+
+"Confirmed" means the product owner chose it. "Default" means engineering chose it, as the brief allowed.
+
+| # | Decision | Why | Status |
+|---|---|---|---|
+| 1 | Four separate repos: `upasona-backend`, `upasona-admin`, `upasona-client`, `upasona-mobile`, each a private GitHub repo | Independent apps, deploys and CI | confirmed |
+| 2 | Client and admin are separate Next.js apps that generate their own typed client from this API's OpenAPI spec (`docs/openapi.json`) | No shared packages across repos. The spec is the contract | confirmed |
+| 3 | The mobile app ID is `com.softvence.upasona` | Store and Firebase IDs can't change later | confirmed |
+| 4 | Drizzle ORM through `@nestjs/drizzle` with the `pg` driver | First-party Nest integration, native pgvector type | default |
+| 5 | `@nestjs/authentication` (JWT plus rotating refresh tokens in Redis) and `@nestjs/authorization` policies | First-party. Reuse of a refresh token revokes its whole family | default |
+| 6 | Localized content is stored as JSONB `LocalizedText {bn, en, hi?, sa?}`, with bn as the default | One row per item. Missing translations are easy to list | default |
+| 7 | Content workflow: `status` draft/review/approved/published, `publish_at`, `version`, and `content_versions` snapshots | A single workflow and versioning model for every module | default |
+| 8 | Every content item has a `source_id` and a mandatory `license` | Copyright requirement. The UI shows the source label | default |
+| 9 | Sync: last write wins on `client_updated_at`, tombstones, an `Idempotency-Key` on batches | Brief requirement. Safe to retry offline | default |
+| 10 | AES-256-GCM envelope encryption for journals and practice notes, with a per-user data key wrapped by `MASTER_KEY` | Encrypted at rest, and the key can move to a KMS later | default |
+| 11 | The chatbot answers with Claude `claude-opus-5-5` using native document citations and server-side refusal fallbacks | Citations come from the source passages | default |
+| 12 | Embeddings: Voyage AI behind `EmbeddingProvider`, stored as `vector(1024)` with an HNSW index | Anthropic has no embeddings API. Voyage is multilingual | confirmed |
+| 13 | Below the similarity threshold the chatbot answers "not found" without calling the LLM, and an answer with zero citations is replaced by "not found" | Never fabricate | default |
+| 14 | Panjika values are computed by `astronomy-engine` (`computed`) and can be overridden by admin or CSV (`verified`) | No paid API needed. Admins keep the final say | default |
+| 15 | Leaderboards are Redis sorted sets, for quiz and Sanskrit only | Never rank upasona or yoga | default |
+| 16 | Maps use OpenStreetMap tiles with a configurable tile URL | No key needed. Use a commercial provider for production traffic | default |
+| 17 | Payments go through a gateway interface with Stripe, Razorpay, SSLCommerz and bKash adapters, in sandbox by default | A configurable gateway. Merchant keys are set at deploy | default |
+| 18 | SMS goes through an `SmsSender` interface: console in dev, gateway by env | Dev needs no SMS vendor | default |
+| 19 | One commit per milestone, pushed to GitHub | Reviewable progress | confirmed |
