@@ -365,6 +365,6 @@ export class UpasonaAdminService {
 
   /** Used by the CSV template download. */
   csvTemplate() {
-    return 'region,date,slot,time,session,window_minutes\nbd-dhaka,2027-01-01,morning,05:45,pratah-upasona,60\nbd-dhaka,2027-01-01,evening,17:30,sandhya-upasona,60\n';
+    return 'region,date,slot,time,session,window_minutes\nbd,2027-01-01,morning,05:45,morning-gayatri,60\nbd,2027-01-01,evening,17:30,evening-shanti,60\n';
   }
 }

@@ -69,7 +69,7 @@ Register these URLs with each gateway (replace the host):
 ## Security checklist
 - [ ] TLS everywhere: load balancer, database and Redis.
 - [ ] Secrets in a secrets manager, never in the image.
-- [ ] The bucket is private, with CORS limited to the client origins for presigned uploads.
+- [ ] The bucket is private. Its CORS allows only the admin and client origins: `PUT` for presigned uploads, `GET` and `HEAD` for playback.
 - [ ] `trust proxy` is set for exactly one proxy hop. Adjust it if there are more, or rate limits will key on the wrong IP.
 - [ ] Database backups and `MASTER_KEY` backups are stored apart.
 - [ ] A super admin account exists only for named people; everyone else gets the narrowest role.
