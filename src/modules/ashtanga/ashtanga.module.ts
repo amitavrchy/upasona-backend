@@ -99,6 +99,7 @@ export class AshtangaModule implements OnModuleInit {
       name: 'ashtanga_journal',
       pull: (userId, since) => this.ashtanga.pullJournal(userId, since),
       push: push(syncEntry, (userId, r) => this.ashtanga.saveEntry(userId, r)),
+      remove: async (userId, id) => (await this.ashtanga.deleteEntry(userId, id), true),
     });
     this.privacy.register({ name: 'ashtanga', export: (userId) => this.ashtanga.exportData(userId) });
   }

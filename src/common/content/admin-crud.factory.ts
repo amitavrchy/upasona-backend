@@ -23,6 +23,7 @@ import type { AuthUser } from '../../modules/users/user.types.js';
 import { ContentRegistry } from './content.registry.js';
 import { ContentService } from './content.service.js';
 import { parseCsv, toCsv } from './csv.js';
+import { transitionPath } from './workflow.js';
 
 export const uuidParam = z.uuid();
 
@@ -75,10 +76,14 @@ const transitionSchema = z.object({
   publishAt: z.coerce.date().nullable().optional(),
 });
 
+const bulkTransitionSchema = transitionSchema.extend({ ids: z.array(z.uuid()).min(1).max(1000) });
+
 const importSchema = z.object({
   rows: z.array(z.record(z.string(), z.unknown())).max(5000).optional(),
   csv: z.string().max(10_000_000).optional(),
   dryRun: z.boolean().default(false),
+  /** Values applied to every row unless the row has its own (e.g. license, sourceId). */
+  defaults: z.record(z.string(), z.unknown()).optional(),
 });
 
 /**
@@ -165,7 +170,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @AdminAccess(module, 'write')
     @HttpCode(200)
     async import(@Body({ schema: importSchema }) body: z.infer<typeof importSchema>, @CurrentUser() user: AuthUser) {
-      const rows = body.rows ?? (body.csv ? parseCsv(body.csv) : []);
+      const rows = (body.rows ?? (body.csv ? parseCsv(body.csv) : [])).map((r) => ({ ...body.defaults, ...r }));
       const errors: { row: number; message: string }[] = [];
       const valid: Record<string, unknown>[] = [];
       rows.forEach((raw, i) => {
@@ -201,6 +206,26 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @HttpCode(204)
     async remove(@Param('id', { schema: uuidParam }) id: string) {
       await this.content.remove(opts.table as never, id);
+    }
+
+    /** Move many items at once (e.g. publish a whole import). Each item and step is permission-checked. */
+    @Post('transition')
+    @AdminAccess(module, 'read')
+    @HttpCode(200)
+    async bulkTransition(@Body({ schema: bulkTransitionSchema }) body: z.infer<typeof bulkTransitionSchema>, @CurrentUser() user: AuthUser) {
+      const results: { id: string; ok: boolean; status?: string; error?: string }[] = [];
+      for (const id of body.ids) {
+        try {
+          let row = await this.content.get(opts.table as never, id);
+          for (const step of transitionPath(row.status as ContentStatus, body.to)) {
+            row = await this.content.transition(opts.table as never, opts.entityType, module, id, step, user, { note: body.note, publishAt: body.publishAt ?? null });
+          }
+          results.push({ id, ok: true, status: row.status as string });
+        } catch (error) {
+          results.push({ id, ok: false, error: (error as Error).message });
+        }
+      }
+      return { moved: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
     }
 
     @Post(':id/transition')

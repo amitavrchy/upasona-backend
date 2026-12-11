@@ -111,6 +111,11 @@ export class UpasonaModule implements OnModuleInit {
         if (result.applied) await this.reminders.planUser(userId);
         return result;
       },
+      remove: async (userId, id) => {
+        await this.upasona.deleteLog(userId, id);
+        await this.reminders.planUser(userId);
+        return true;
+      },
     });
 
     this.sync.register({

@@ -58,6 +58,7 @@ export class PranayamModule implements OnModuleInit {
         }
         return result;
       },
+      remove: async (userId, id) => (await this.pranayam.deleteLog(userId, id), true),
     });
     this.privacy.register({ name: 'pranayam', export: (userId) => this.pranayam.exportData(userId) });
   }

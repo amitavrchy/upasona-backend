@@ -8,6 +8,7 @@ import type { z } from 'zod';
 export const OUT_OF_SCOPE_TERMS = [
   'puran', 'purana', 'পুরাণ', 'पुराण',
   'puja vidhi', 'pooja vidhi', 'পূজা বিধি', 'পূজাবিধি', 'पूजा विधि',
+  'puja paddhati', 'pooja paddhati', 'পূজা পদ্ধতি', 'পূজাপদ্ধতি', 'पूजा पद्धति',
   'vrat katha', 'vrata katha', 'ব্রতকথা', 'ব্রত কথা', 'व्रत कथा',
   'rashifal', 'রাশিফল', 'राशिफल', 'horoscope',
   'jyotish', 'জ্যোতিষ', 'ज्योतिष', 'astrology',

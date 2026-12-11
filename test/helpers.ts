@@ -6,6 +6,8 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import type { Database } from '../src/db/database.js';
+import { REDIS } from '../src/common/redis/redis.module.js';
+import type { Redis } from 'ioredis';
 import { PermissionsService } from '../src/modules/rbac/permissions.service.js';
 
 export interface TestContext {
@@ -21,6 +23,7 @@ export async function createTestApp(): Promise<TestContext> {
   await app.init();
   const db = app.get<Database>(getDrizzleToken());
   await resetDb(db);
+  await resetRedis(app.get<Redis>(REDIS));
   await app.get(PermissionsService).seedDefaults();
   return { app, db, http: () => request(app.getHttpServer()) };
 }
@@ -32,6 +35,18 @@ export async function resetDb(db: Database) {
   );
   if (res.rows.length) {
     await db.execute(sql.raw(`TRUNCATE ${res.rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`));
+  }
+}
+
+/** Drop app keys (caches, leaderboards, gate tokens, rate limits) from the test Redis; queue data stays. */
+export async function resetRedis(redis: Redis) {
+  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'throttle:*']) {
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 500);
+      if (keys.length) await redis.del(...keys);
+      cursor = next;
+    } while (cursor !== '0');
   }
 }
 

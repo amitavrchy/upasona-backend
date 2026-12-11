@@ -50,6 +50,9 @@ describe('Scripture, daily content, library, Sanskrit, quiz (e2e)', () => {
     it('serves chapters with transliteration, translations and sourced commentary', async () => {
       const text = await ctx.http().get('/scripture/texts/gita').expect(200);
       expect(text.body.chapters.map((c: { number: number }) => c.number)).toEqual([2, 3]);
+      expect(text.body.chapters.map((c: { verseCount: number }) => c.verseCount)).toEqual([2, 1]);
+      const texts = await ctx.http().get('/scripture/texts').expect(200);
+      expect(texts.body[0]).toMatchObject({ verseCount: 3, chapterCount: 2 });
       const ch = await ctx.http().get('/scripture/texts/gita/chapters/2').expect(200);
       expect(ch.body.verses).toHaveLength(2);
       expect(ch.body.verses[0]).toMatchObject({ ref: '2.47', transliteration: { en: 'karmaṇy evādhikāras te' } });
@@ -157,6 +160,8 @@ describe('Scripture, daily content, library, Sanskrit, quiz (e2e)', () => {
       const stale = await ctx.http().put(`/library/books/${bookId}/position`).set(user.auth).send({ page: 1, clientUpdatedAt: '2020-01-01T00:00:00Z' }).expect(200);
       expect(stale.body.page).toBe(2);
       expect((await ctx.http().get('/library/recent').set(user.auth).expect(200)).body[0].page).toBe(2);
+      const cats = await ctx.http().get('/library/categories').expect(200);
+      expect(cats.body.find((c: { slug: string }) => c.slug === 'upanishad').books).toBe(1);
     });
   });
 

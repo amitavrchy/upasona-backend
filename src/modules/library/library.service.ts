@@ -12,6 +12,8 @@ import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { newerThanStored } from '../sync/lww.js';
 import { MediaService } from '../media/media.service.js';
 import { libraryBookmarks, libraryBookPages, libraryBooks, libraryCategories, libraryPositions } from './library.schema.js';
+import { SyncService } from '../sync/sync.service.js';
+import { ref } from '../../db/ref.js';
 
 const bookSummary = {
   id: libraryBooks.id,
@@ -48,6 +50,7 @@ export class LibraryService implements OnModuleInit {
     private readonly cache: RedisCache,
     private readonly media: MediaService,
     private readonly scheduler: SchedulerService,
+    private readonly sync: SyncService,
   ) {}
 
   onModuleInit() {
@@ -62,7 +65,7 @@ export class LibraryService implements OnModuleInit {
           slug: libraryCategories.slug,
           name: libraryCategories.name,
           description: libraryCategories.description,
-          books: sql<number>`(select count(*) from library_books b where b.category_id = ${libraryCategories.id} and b.status = 'published')`.mapWith(Number),
+          books: sql<number>`(select count(*) from library_books b where b.category_id = ${ref(libraryCategories.id)} and b.status = 'published')`.mapWith(Number),
         })
         .from(libraryCategories)
         .orderBy(asc(libraryCategories.sortOrder), asc(libraryCategories.slug)),
@@ -208,6 +211,7 @@ export class LibraryService implements OnModuleInit {
   async deleteBookmark(userId: string, id: string) {
     const rows = await this.db.delete(libraryBookmarks).where(and(eq(libraryBookmarks.id, id), eq(libraryBookmarks.userId, userId))).returning({ id: libraryBookmarks.id });
     if (!rows.length) throw new NotFoundException();
+    await this.sync.tombstone(userId, 'library_bookmarks', id);
   }
 
   pullPositions(userId: string, since: Date | null) {

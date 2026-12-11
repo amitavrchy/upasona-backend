@@ -17,6 +17,11 @@ export interface SyncDomain {
   pull(userId: string, since: Date | null): Promise<Record<string, unknown>[]>;
   /** Apply client changes with last-write-wins on clientUpdatedAt. Must be idempotent. */
   push(userId: string, records: Record<string, unknown>[]): Promise<SyncPushResult>;
+  /**
+   * Delete one record pushed as `{ id, deleted: true }`. Returns false when it was already gone.
+   * The implementation records the tombstone (the same path as the REST delete).
+   */
+  remove?(userId: string, id: string): Promise<boolean>;
 }
 
 @Injectable()

@@ -142,16 +142,19 @@ export class ScriptureModule implements OnModuleInit {
       name: 'scripture_enrollments',
       pull: (u, s) => this.scripture.pullEnrollments(u, s),
       push: push(syncEnrollment, (u, r) => this.scripture.pushEnrollment(u, r), (r) => r.id),
+      remove: async (u, id) => (await this.scripture.unenroll(u, id), true),
     });
     this.sync.register({
       name: 'scripture_bookmarks',
       pull: (u, s) => this.scripture.pullBookmarks(u, s),
       push: push(syncBookmark, (u, r) => this.scripture.bookmark(u, r.verseId, r.id, r.clientUpdatedAt), (r) => r.id),
+      remove: (u, id) => this.scripture.removeBookmarkById(u, id),
     });
     this.sync.register({
       name: 'scripture_notes',
       pull: (u, s) => this.scripture.pullNotes(u, s),
       push: push(syncNote, (u, r) => this.scripture.saveNote(u, r.verseId, r.body, r.clientUpdatedAt, r.id), (r) => r.id),
+      remove: (u, id) => this.scripture.deleteNoteById(u, id),
     });
     this.sync.register({
       name: 'scripture_reads',

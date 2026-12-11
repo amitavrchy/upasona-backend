@@ -23,6 +23,8 @@ import {
   verseNotes,
   verseReads,
 } from './scripture.schema.js';
+import { SyncService } from '../sync/sync.service.js';
+import { ref } from '../../db/ref.js';
 
 type Enrollment = typeof planEnrollments.$inferSelect;
 export const sortKeyOf = (chapter: number, verse: number) => chapter * 1000 + verse;
@@ -59,6 +61,7 @@ export class ScriptureService {
     private readonly cache: RedisCache,
     private readonly media: MediaService,
     private readonly keys: UserKeysService,
+    private readonly sync: SyncService,
   ) {}
 
   // ---------- public reading ----------
@@ -77,8 +80,8 @@ export class ScriptureService {
           license: scriptureTexts.license,
           attribution: scriptureTexts.attribution,
           sourceName: sources.name,
-          verseCount: sql<number>`(select count(*) from scripture_verses v where v.text_id = ${scriptureTexts.id} and v.status = 'published')`.mapWith(Number),
-          chapterCount: sql<number>`(select count(*) from scripture_chapters c where c.text_id = ${scriptureTexts.id})`.mapWith(Number),
+          verseCount: sql<number>`(select count(*) from scripture_verses v where v.text_id = ${ref(scriptureTexts.id)} and v.status = 'published')`.mapWith(Number),
+          chapterCount: sql<number>`(select count(*) from scripture_chapters c where c.text_id = ${ref(scriptureTexts.id)})`.mapWith(Number),
         })
         .from(scriptureTexts)
         .leftJoin(sources, eq(sources.id, scriptureTexts.sourceId))
@@ -105,7 +108,7 @@ export class ScriptureService {
             number: scriptureChapters.number,
             title: scriptureChapters.title,
             summary: scriptureChapters.summary,
-            verseCount: sql<number>`(select count(*) from scripture_verses v where v.chapter_id = ${scriptureChapters.id} and v.status = 'published')`.mapWith(Number),
+            verseCount: sql<number>`(select count(*) from scripture_verses v where v.chapter_id = ${ref(scriptureChapters.id)} and v.status = 'published')`.mapWith(Number),
           })
           .from(scriptureChapters)
           .where(eq(scriptureChapters.textId, t.id))
@@ -428,6 +431,7 @@ export class ScriptureService {
   async unenroll(userId: string, id: string) {
     await this.own(userId, id);
     await this.db.delete(planEnrollments).where(eq(planEnrollments.id, id));
+    await this.sync.tombstone(userId, 'scripture_enrollments', id);
   }
 
   // ---------- bookmarks, notes, progress ----------
@@ -459,8 +463,21 @@ export class ScriptureService {
     return { row, applied: !!row };
   }
 
+  /** Sync deletes address records by id. */
+  async removeBookmarkById(userId: string, id: string) {
+    const [b] = await this.db.select({ verseId: verseBookmarks.verseId }).from(verseBookmarks).where(and(eq(verseBookmarks.id, id), eq(verseBookmarks.userId, userId)));
+    return b ? (await this.removeBookmark(userId, b.verseId)).length > 0 : false;
+  }
+
+  async deleteNoteById(userId: string, id: string) {
+    const [n] = await this.db.select({ verseId: verseNotes.verseId }).from(verseNotes).where(and(eq(verseNotes.id, id), eq(verseNotes.userId, userId)));
+    return n ? (await this.deleteNote(userId, n.verseId)).length > 0 : false;
+  }
+
   async removeBookmark(userId: string, verseId: string) {
-    return this.db.delete(verseBookmarks).where(and(eq(verseBookmarks.userId, userId), eq(verseBookmarks.verseId, verseId))).returning({ id: verseBookmarks.id });
+    const rows = await this.db.delete(verseBookmarks).where(and(eq(verseBookmarks.userId, userId), eq(verseBookmarks.verseId, verseId))).returning({ id: verseBookmarks.id });
+    for (const r of rows) await this.sync.tombstone(userId, 'scripture_bookmarks', r.id);
+    return rows;
   }
 
   private async decryptNote(userId: string, n: typeof verseNotes.$inferSelect) {
@@ -492,7 +509,9 @@ export class ScriptureService {
   }
 
   async deleteNote(userId: string, verseId: string) {
-    return this.db.delete(verseNotes).where(and(eq(verseNotes.userId, userId), eq(verseNotes.verseId, verseId))).returning({ id: verseNotes.id });
+    const rows = await this.db.delete(verseNotes).where(and(eq(verseNotes.userId, userId), eq(verseNotes.verseId, verseId))).returning({ id: verseNotes.id });
+    for (const r of rows) await this.sync.tombstone(userId, 'scripture_notes', r.id);
+    return rows;
   }
 
   async markRead(userId: string, verseIds: string[]) {

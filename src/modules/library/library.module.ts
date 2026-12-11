@@ -206,6 +206,7 @@ export class LibraryModule implements OnModuleInit {
       name: 'library_bookmarks',
       pull: (u, s) => this.library.pullBookmarks(u, s),
       push: (u, records) => run(records, syncBookmark, (r) => this.library.saveBookmark(u, r), (r) => r.id),
+      remove: async (u, id) => (await this.library.deleteBookmark(u, id), true),
     });
     this.privacy.register({ name: 'library', export: (userId) => this.library.exportData(userId) });
   }

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, eq, gt } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
@@ -44,7 +44,24 @@ export class SyncService {
         results[name] = { applied: 0, stale: [], rejected: [{ reason: 'unknown_domain' }] };
         continue;
       }
-      results[name] = await domain.push(userId, records.slice(0, 1000));
+      const batch = records.slice(0, 1000);
+      const deletions = batch.filter((r) => r.deleted === true);
+      const result = await domain.push(userId, batch.filter((r) => r.deleted !== true));
+      for (const r of deletions) {
+        const id = typeof r.id === 'string' ? r.id : undefined;
+        if (!id || !domain.remove) {
+          result.rejected.push({ id, reason: domain.remove ? 'missing_id' : 'delete_not_supported' });
+          continue;
+        }
+        try {
+          await domain.remove(userId, id);
+          result.applied++; // a record already gone counts as applied: the outcome is the same
+        } catch (error) {
+          if (error instanceof NotFoundException) result.applied++;
+          else result.rejected.push({ id, reason: (error as Error).message });
+        }
+      }
+      results[name] = result;
     }
     try {
       await this.db.insert(syncBatches).values({ userId, idempotencyKey, response: results });

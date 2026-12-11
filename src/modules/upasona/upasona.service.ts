@@ -24,6 +24,7 @@ import {
   type SlotPrefs,
   type UpasonaSlot,
 } from './upasona.schema.js';
+import { SyncService } from '../sync/sync.service.js';
 
 export type Region = typeof regions.$inferSelect;
 export type DayStatus = 'green' | 'yellow' | 'red' | 'skipped' | 'pending' | 'none';
@@ -88,6 +89,7 @@ export class UpasonaService {
     private readonly cache: RedisCache,
     private readonly media: MediaService,
     private readonly settings: SettingsService,
+    private readonly sync: SyncService,
   ) {}
 
   // ---------- regions & schedule ----------
@@ -313,6 +315,7 @@ export class UpasonaService {
       .where(and(eq(upasonaLogs.id, id), eq(upasonaLogs.userId, userId)))
       .returning({ id: upasonaLogs.id });
     if (!rows.length) throw new NotFoundException();
+    await this.sync.tombstone(userId, 'upasona_logs', id);
   }
 
   /** Skip today's (or a given day's) session(s) so no alarm, push or nudge fires for it. */

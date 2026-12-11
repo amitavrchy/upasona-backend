@@ -1,7 +1,11 @@
+import { AudioModule } from './modules/audio/audio.module.js';
 import { AshtangaModule } from './modules/ashtanga/ashtanga.module.js';
 import { DailyModule } from './modules/daily/daily.module.js';
 import { GamificationModule } from './modules/gamification/gamification.module.js';
+import { KidsModule } from './modules/kids/kids.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
+import { NamesModule } from './modules/names/names.module.js';
+import { PanjikaModule } from './modules/panjika/panjika.module.js';
 import { PranayamModule } from './modules/pranayam/pranayam.module.js';
 import { QuizModule } from './modules/quiz/quiz.module.js';
 import { SanskritModule } from './modules/sanskrit/sanskrit.module.js';
@@ -19,4 +23,8 @@ export const FEATURE_MODULES = [
   LibraryModule,
   SanskritModule,
   QuizModule,
+  PanjikaModule,
+  AudioModule,
+  NamesModule,
+  KidsModule,
 ];

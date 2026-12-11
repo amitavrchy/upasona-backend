@@ -3,6 +3,7 @@ import type { I18nCatalogs } from '@nestjs/i18n';
 /** Server-generated messages (OTP, emails, system notifications). Content strings live in the DB as LocalizedText. */
 export const catalogs: I18nCatalogs = {
   bn: {
+    panjika: { today: 'আজ', tomorrow: 'আগামীকাল', inDays: '{days} দিন পর', reminderTitle: '{when}: {events}', reminderBody: 'পঞ্জিকায় বিস্তারিত দেখুন।' },
     scripture: { reminderTitle: 'আজকের পাঠ', reminderBody: '{plan}: দিন {day}-এর পাঠ অপেক্ষা করছে।' },
     mantra: { title: 'আজকের মন্ত্র' },
     otp: {
@@ -24,6 +25,7 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', invalidOtp: 'কোডটি সঠিক নয় বা মেয়াদ শেষ।' },
   },
   en: {
+    panjika: { today: 'Today', tomorrow: 'Tomorrow', inDays: 'In {days} days', reminderTitle: '{when}: {events}', reminderBody: 'See the panjika for details.' },
     scripture: { reminderTitle: "Today's reading", reminderBody: '{plan}: day {day} is ready for you.' },
     mantra: { title: "Today's mantra" },
     otp: {
@@ -45,6 +47,7 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'Too many attempts. Please try again later.', invalidOtp: 'The code is incorrect or has expired.' },
   },
   hi: {
+    panjika: { today: 'आज', tomorrow: 'कल', inDays: '{days} दिन बाद', reminderTitle: '{when}: {events}', reminderBody: 'विवरण पंचांग में देखें।' },
     scripture: { reminderTitle: 'आज का पाठ', reminderBody: '{plan}: दिन {day} का पाठ तैयार है।' },
     mantra: { title: 'आज का मंत्र' },
     otp: {
@@ -66,6 +69,7 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।', invalidOtp: 'कोड गलत है या समाप्त हो गया है।' },
   },
   sa: {
+    panjika: { today: 'अद्य', tomorrow: 'श्वः', inDays: '{days} दिनानन्तरम्', reminderTitle: '{when}: {events}', reminderBody: 'पञ्चाङ्गे पश्यतु।' },
     scripture: { reminderTitle: 'अद्यतनः पाठः', reminderBody: '{plan}: दिनम् {day}' },
     mantra: { title: 'अद्यतनः मन्त्रः' },
     upasona: { morningTitle: 'प्रातःसन्ध्योपासनम्', eveningTitle: 'सायंसन्ध्योपासनम्' },

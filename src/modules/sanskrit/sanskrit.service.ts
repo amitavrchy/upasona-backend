@@ -29,6 +29,7 @@ import {
   sanskritWords,
   type LessonBlock,
 } from './sanskrit.schema.js';
+import { ref } from '../../db/ref.js';
 
 type Exercise = typeof sanskritExercises.$inferSelect;
 const NEW_CARDS_PER_DAY = 10;
@@ -84,7 +85,7 @@ export class SanskritService implements OnModuleInit {
           license: sanskritCourses.license,
           attribution: sanskritCourses.attribution,
           sourceName: sources.name,
-          lessons: sql<number>`(select count(*) from sanskrit_lessons l where l.course_id = ${sanskritCourses.id} and l.status = 'published')`.mapWith(Number),
+          lessons: sql<number>`(select count(*) from sanskrit_lessons l where l.course_id = ${ref(sanskritCourses.id)} and l.status = 'published')`.mapWith(Number),
         })
         .from(sanskritCourses)
         .leftJoin(sources, eq(sources.id, sanskritCourses.sourceId))

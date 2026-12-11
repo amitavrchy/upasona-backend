@@ -10,3 +10,7 @@ export * from '../modules/daily/daily.schema.js';
 export * from '../modules/library/library.schema.js';
 export * from '../modules/sanskrit/sanskrit.schema.js';
 export * from '../modules/quiz/quiz.schema.js';
+export * from '../modules/panjika/panjika.schema.js';
+export * from '../modules/audio/audio.schema.js';
+export * from '../modules/names/names.schema.js';
+export * from '../modules/kids/kids.schema.js';

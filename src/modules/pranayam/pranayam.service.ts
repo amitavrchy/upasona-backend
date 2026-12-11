@@ -13,6 +13,7 @@ import { newerThanStored } from '../sync/lww.js';
 import { MediaService } from '../media/media.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { pranayamAcknowledgements, pranayamLogs, pranayamTypes, type PranayamLevel } from './pranayam.schema.js';
+import { SyncService } from '../sync/sync.service.js';
 
 export interface PranayamLogInput {
   id?: string;
@@ -35,6 +36,7 @@ export class PranayamService {
     private readonly media: MediaService,
     private readonly settings: SettingsService,
     private readonly keys: UserKeysService,
+    private readonly sync: SyncService,
   ) {}
 
   /** Published types with levels, safety notes, media URLs and source, plus the general disclaimer. */
@@ -148,6 +150,7 @@ export class PranayamService {
   async deleteLog(userId: string, id: string) {
     const rows = await this.db.delete(pranayamLogs).where(and(eq(pranayamLogs.id, id), eq(pranayamLogs.userId, userId))).returning({ id: pranayamLogs.id });
     if (!rows.length) throw new NotFoundException();
+    await this.sync.tombstone(userId, 'pranayam_sessions', id);
   }
 
   private async today(userId: string) {

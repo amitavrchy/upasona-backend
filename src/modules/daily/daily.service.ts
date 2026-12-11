@@ -14,6 +14,7 @@ import { addDays, dateRange, localDate, zonedInstant } from '../../common/time/d
 import { MediaService } from '../media/media.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { dailyAssignments, dailyMantras, motivationalItems } from './daily.schema.js';
+import { ref } from '../../db/ref.js';
 
 type Kind = 'mantra' | 'motivation';
 const TABLE = { mantra: dailyMantras, motivation: motivationalItems } as const;
@@ -106,7 +107,7 @@ export class DailyService implements OnModuleInit {
         .from(t)
         .where(and(eq(t.status, 'published'), isNull(t.scheduledDate)))
         .orderBy(
-          sql`(select max(a.date) from daily_assignments a where a.kind = ${kind} and a.item_id = ${t.id}) asc nulls first`,
+          sql`(select max(a.date) from daily_assignments a where a.kind = ${kind} and a.item_id = ${ref(t.id)}) asc nulls first`,
           sql`random()`,
         )
         .limit(1);

@@ -24,6 +24,7 @@ import {
   journalEntries,
   type AshtangaLimb,
 } from './ashtanga.schema.js';
+import { SyncService } from '../sync/sync.service.js';
 
 type DayRow = typeof ashtangaDays.$inferSelect;
 export interface DayInput {
@@ -105,6 +106,7 @@ export class AshtangaService {
     private readonly settings: SettingsService,
     private readonly keys: UserKeysService,
     private readonly pranayam: PranayamService,
+    private readonly sync: SyncService,
   ) {}
 
   // ---------- content ----------
@@ -355,6 +357,7 @@ export class AshtangaService {
   async deleteEntry(userId: string, id: string) {
     const rows = await this.db.delete(journalEntries).where(and(eq(journalEntries.id, id), eq(journalEntries.userId, userId))).returning({ id: journalEntries.id });
     if (!rows.length) throw new NotFoundException();
+    await this.sync.tombstone(userId, 'ashtanga_journal', id);
   }
 
   // ---------- sync & privacy ----------

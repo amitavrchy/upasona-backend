@@ -15,6 +15,7 @@ import {
 import { pickText, type Locale } from '../../common/localized.js';
 import { QUEUES } from '../../common/queue/queue.module.js';
 import { NotificationsService } from './notifications.service.js';
+import { ref } from '../../db/ref.js';
 
 /** Deterministic weighted variant for a user (the same user always sees the same arm). */
 export function pickVariant(variants: CampaignVariant[], userId: string, campaignId: string): CampaignVariant {
@@ -45,7 +46,7 @@ export class CampaignsService {
     if (segment.activeWithinDays) parts.push(gte(users.lastActiveAt, sql`now() - make_interval(days => ${segment.activeWithinDays})`));
     if (segment.inactiveForDays) parts.push(lt(users.lastActiveAt, sql`now() - make_interval(days => ${segment.inactiveForDays})`));
     if (segment.platforms?.length) {
-      parts.push(sql`exists (select 1 from ${devices} d where d.user_id = ${users.id} and d.platform = any(${segment.platforms}))`);
+      parts.push(sql`exists (select 1 from ${devices} d where d.user_id = ${ref(users.id)} and d.platform = any(${segment.platforms}))`);
     }
     return and(...parts);
   }

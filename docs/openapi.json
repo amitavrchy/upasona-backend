@@ -812,6 +812,35 @@
         ]
       }
     },
+    "/admin/sources/transition": {
+      "post": {
+        "operationId": "AdminSourceController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sources"
+        ]
+      }
+    },
     "/admin/sources/{id}/transition": {
       "post": {
         "operationId": "AdminSourceController_transition",
@@ -1108,6 +1137,35 @@
     "/admin/regions/import": {
       "post": {
         "operationId": "AdminRegionController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:regions"
+        ]
+      }
+    },
+    "/admin/regions/transition": {
+      "post": {
+        "operationId": "AdminRegionController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1800,6 +1858,35 @@
         ]
       }
     },
+    "/admin/notifications/campaigns/transition": {
+      "post": {
+        "operationId": "AdminNotificationCampaignController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:notifications"
+        ]
+      }
+    },
     "/admin/notifications/campaigns/{id}/transition": {
       "post": {
         "operationId": "AdminNotificationCampaignController_transition",
@@ -2189,6 +2276,35 @@
     "/admin/badges/import": {
       "post": {
         "operationId": "AdminBadgeController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:quiz"
+        ]
+      }
+    },
+    "/admin/badges/transition": {
+      "post": {
+        "operationId": "AdminBadgeController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -3000,6 +3116,35 @@
         ]
       }
     },
+    "/admin/upasona/sessions/transition": {
+      "post": {
+        "operationId": "AdminUpasonaSessionController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:upasona"
+        ]
+      }
+    },
     "/admin/upasona/sessions/{id}/transition": {
       "post": {
         "operationId": "AdminUpasonaSessionController_transition",
@@ -3296,6 +3441,35 @@
     "/admin/upasona/schedules/import": {
       "post": {
         "operationId": "AdminUpasonaScheduleController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:upasona"
+        ]
+      }
+    },
+    "/admin/upasona/schedules/transition": {
+      "post": {
+        "operationId": "AdminUpasonaScheduleController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -3644,6 +3818,35 @@
         ]
       }
     },
+    "/admin/upasona/benefit-cards/transition": {
+      "post": {
+        "operationId": "AdminUpasonaBenefitCardController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:upasona"
+        ]
+      }
+    },
     "/admin/upasona/benefit-cards/{id}/transition": {
       "post": {
         "operationId": "AdminUpasonaBenefitCardController_transition",
@@ -3940,6 +4143,35 @@
     "/admin/upasona/nudge-templates/import": {
       "post": {
         "operationId": "AdminUpasonaNudgeTemplateController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:upasona"
+        ]
+      }
+    },
+    "/admin/upasona/nudge-templates/transition": {
+      "post": {
+        "operationId": "AdminUpasonaNudgeTemplateController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -4462,6 +4694,35 @@
     "/admin/pranayam/types/import": {
       "post": {
         "operationId": "AdminPranayamTypeController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:pranayam"
+        ]
+      }
+    },
+    "/admin/pranayam/types/transition": {
+      "post": {
+        "operationId": "AdminPranayamTypeController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -5079,6 +5340,35 @@
         ]
       }
     },
+    "/admin/ashtanga/limbs/transition": {
+      "post": {
+        "operationId": "AdminAshtangaLimbController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:ashtanga"
+        ]
+      }
+    },
     "/admin/ashtanga/limbs/{id}/transition": {
       "post": {
         "operationId": "AdminAshtangaLimbController_transition",
@@ -5401,6 +5691,35 @@
         ]
       }
     },
+    "/admin/ashtanga/items/transition": {
+      "post": {
+        "operationId": "AdminAshtangaItemController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:ashtanga"
+        ]
+      }
+    },
     "/admin/ashtanga/items/{id}/transition": {
       "post": {
         "operationId": "AdminAshtangaItemController_transition",
@@ -5697,6 +6016,35 @@
     "/admin/ashtanga/prompts/import": {
       "post": {
         "operationId": "AdminAshtangaPromptController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:ashtanga"
+        ]
+      }
+    },
+    "/admin/ashtanga/prompts/transition": {
+      "post": {
+        "operationId": "AdminAshtangaPromptController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -6833,6 +7181,35 @@
         ]
       }
     },
+    "/admin/scripture/texts/transition": {
+      "post": {
+        "operationId": "AdminScriptureTextController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:scripture"
+        ]
+      }
+    },
     "/admin/scripture/texts/{id}/transition": {
       "post": {
         "operationId": "AdminScriptureTextController_transition",
@@ -7129,6 +7506,35 @@
     "/admin/scripture/chapters/import": {
       "post": {
         "operationId": "AdminScriptureChapterController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:scripture"
+        ]
+      }
+    },
+    "/admin/scripture/chapters/transition": {
+      "post": {
+        "operationId": "AdminScriptureChapterController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -7477,6 +7883,35 @@
         ]
       }
     },
+    "/admin/scripture/verses/transition": {
+      "post": {
+        "operationId": "AdminScriptureVerseController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:scripture"
+        ]
+      }
+    },
     "/admin/scripture/verses/{id}/transition": {
       "post": {
         "operationId": "AdminScriptureVerseController_transition",
@@ -7799,6 +8234,35 @@
         ]
       }
     },
+    "/admin/scripture/commentaries/transition": {
+      "post": {
+        "operationId": "AdminScriptureCommentaryController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:scripture"
+        ]
+      }
+    },
     "/admin/scripture/commentaries/{id}/transition": {
       "post": {
         "operationId": "AdminScriptureCommentaryController_transition",
@@ -8095,6 +8559,35 @@
     "/admin/scripture/plans/import": {
       "post": {
         "operationId": "AdminReadingPlanController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:scripture"
+        ]
+      }
+    },
+    "/admin/scripture/plans/transition": {
+      "post": {
+        "operationId": "AdminReadingPlanController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -8611,6 +9104,35 @@
         ]
       }
     },
+    "/admin/daily/mantras/transition": {
+      "post": {
+        "operationId": "AdminDailyMantraController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:daily_content"
+        ]
+      }
+    },
     "/admin/daily/mantras/{id}/transition": {
       "post": {
         "operationId": "AdminDailyMantraController_transition",
@@ -8907,6 +9429,35 @@
     "/admin/daily/motivation/import": {
       "post": {
         "operationId": "AdminMotivationalItemController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:daily_content"
+        ]
+      }
+    },
+    "/admin/daily/motivation/transition": {
+      "post": {
+        "operationId": "AdminMotivationalItemController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -9528,6 +10079,35 @@
         ]
       }
     },
+    "/admin/library/categories/transition": {
+      "post": {
+        "operationId": "AdminLibraryCategoryController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:library"
+        ]
+      }
+    },
     "/admin/library/categories/{id}/transition": {
       "post": {
         "operationId": "AdminLibraryCategoryController_transition",
@@ -9824,6 +10404,35 @@
     "/admin/library/books/import": {
       "post": {
         "operationId": "AdminLibraryBookController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:library"
+        ]
+      }
+    },
+    "/admin/library/books/transition": {
+      "post": {
+        "operationId": "AdminLibraryBookController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -10682,6 +11291,35 @@
         ]
       }
     },
+    "/admin/sanskrit/courses/transition": {
+      "post": {
+        "operationId": "AdminSanskritCourseController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
     "/admin/sanskrit/courses/{id}/transition": {
       "post": {
         "operationId": "AdminSanskritCourseController_transition",
@@ -10978,6 +11616,35 @@
     "/admin/sanskrit/units/import": {
       "post": {
         "operationId": "AdminSanskritUnitController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
+    "/admin/sanskrit/units/transition": {
+      "post": {
+        "operationId": "AdminSanskritUnitController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -11326,6 +11993,35 @@
         ]
       }
     },
+    "/admin/sanskrit/lessons/transition": {
+      "post": {
+        "operationId": "AdminSanskritLessonController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
     "/admin/sanskrit/lessons/{id}/transition": {
       "post": {
         "operationId": "AdminSanskritLessonController_transition",
@@ -11622,6 +12318,35 @@
     "/admin/sanskrit/exercises/import": {
       "post": {
         "operationId": "AdminSanskritExerciseController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
+    "/admin/sanskrit/exercises/transition": {
+      "post": {
+        "operationId": "AdminSanskritExerciseController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -11970,6 +12695,35 @@
         ]
       }
     },
+    "/admin/sanskrit/tests/transition": {
+      "post": {
+        "operationId": "AdminSanskritTestController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
     "/admin/sanskrit/tests/{id}/transition": {
       "post": {
         "operationId": "AdminSanskritTestController_transition",
@@ -12266,6 +13020,35 @@
     "/admin/sanskrit/words/import": {
       "post": {
         "operationId": "AdminSanskritWordController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:sanskrit"
+        ]
+      }
+    },
+    "/admin/sanskrit/words/transition": {
+      "post": {
+        "operationId": "AdminSanskritWordController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -12817,6 +13600,35 @@
         ]
       }
     },
+    "/admin/quiz/categories/transition": {
+      "post": {
+        "operationId": "AdminQuizCategoryController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:quiz"
+        ]
+      }
+    },
     "/admin/quiz/categories/{id}/transition": {
       "post": {
         "operationId": "AdminQuizCategoryController_transition",
@@ -13113,6 +13925,35 @@
     "/admin/quiz/questions/import": {
       "post": {
         "operationId": "AdminQuizQuestionController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:quiz"
+        ]
+      }
+    },
+    "/admin/quiz/questions/transition": {
+      "post": {
+        "operationId": "AdminQuizQuestionController_bulkTransition",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -13461,6 +14302,35 @@
         ]
       }
     },
+    "/admin/quiz/quizzes/transition": {
+      "post": {
+        "operationId": "AdminQuizController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:quiz"
+        ]
+      }
+    },
     "/admin/quiz/quizzes/{id}/transition": {
       "post": {
         "operationId": "AdminQuizController_transition",
@@ -13596,6 +14466,3382 @@
         ],
         "tags": [
           "admin:quiz"
+        ]
+      }
+    },
+    "/panjika/day": {
+      "get": {
+        "operationId": "PanjikaController_day",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/range": {
+      "get": {
+        "operationId": "PanjikaController_range",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/month": {
+      "get": {
+        "operationId": "PanjikaController_month",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/location": {
+      "get": {
+        "operationId": "PanjikaController_location",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/upcoming": {
+      "get": {
+        "operationId": "PanjikaController_upcoming",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/festivals": {
+      "get": {
+        "operationId": "PanjikaController_festivals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/me/panjika/settings": {
+      "get": {
+        "operationId": "PanjikaUserController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "panjika"
+        ]
+      },
+      "put": {
+        "operationId": "PanjikaUserController_saveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/me/panjika/subscriptions": {
+      "get": {
+        "operationId": "PanjikaUserController_subscriptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/panjika/festivals/{id}/subscription": {
+      "put": {
+        "operationId": "PanjikaUserController_subscribe",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "panjika"
+        ]
+      },
+      "delete": {
+        "operationId": "PanjikaUserController_unsubscribe",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "panjika"
+        ]
+      }
+    },
+    "/admin/panjika/days": {
+      "get": {
+        "operationId": "PanjikaAdminController_days",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/days/{region}/{date}": {
+      "put": {
+        "operationId": "PanjikaAdminController_override",
+        "parameters": [
+          {
+            "name": "region",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "delete": {
+        "operationId": "PanjikaAdminController_revert",
+        "parameters": [
+          {
+            "name": "region",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/recompute": {
+      "post": {
+        "operationId": "PanjikaAdminController_recompute",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/days/import": {
+      "post": {
+        "operationId": "PanjikaAdminController_importDays",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/import": {
+      "post": {
+        "operationId": "AdminFestivalDateController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/templates/{kind}": {
+      "get": {
+        "operationId": "PanjikaAdminController_template",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals": {
+      "get": {
+        "operationId": "AdminFestivalController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "post": {
+        "operationId": "AdminFestivalController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/export": {
+      "get": {
+        "operationId": "AdminFestivalController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/{id}": {
+      "get": {
+        "operationId": "AdminFestivalController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminFestivalController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminFestivalController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/import": {
+      "post": {
+        "operationId": "AdminFestivalController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/transition": {
+      "post": {
+        "operationId": "AdminFestivalController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/{id}/transition": {
+      "post": {
+        "operationId": "AdminFestivalController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/{id}/versions": {
+      "get": {
+        "operationId": "AdminFestivalController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminFestivalController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festivals/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminFestivalController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates": {
+      "get": {
+        "operationId": "AdminFestivalDateController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "post": {
+        "operationId": "AdminFestivalDateController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/export": {
+      "get": {
+        "operationId": "AdminFestivalDateController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/{id}": {
+      "get": {
+        "operationId": "AdminFestivalDateController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminFestivalDateController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminFestivalDateController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/transition": {
+      "post": {
+        "operationId": "AdminFestivalDateController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/{id}/transition": {
+      "post": {
+        "operationId": "AdminFestivalDateController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/{id}/versions": {
+      "get": {
+        "operationId": "AdminFestivalDateController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminFestivalDateController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/admin/panjika/festival-dates/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminFestivalDateController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:panjika"
+        ]
+      }
+    },
+    "/audio/albums": {
+      "get": {
+        "operationId": "AudioPublicController_albums",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/albums/{id}": {
+      "get": {
+        "operationId": "AudioPublicController_album",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/tracks": {
+      "get": {
+        "operationId": "AudioPublicController_tracks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/popular": {
+      "get": {
+        "operationId": "AudioPublicController_popular",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/tracks/{id}": {
+      "get": {
+        "operationId": "AudioPublicController_track",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/offline-manifest": {
+      "post": {
+        "operationId": "AudioPublicController_manifest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/audio/plays": {
+      "post": {
+        "operationId": "AudioPlaysController_play",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/recent": {
+      "get": {
+        "operationId": "AudioUserController_recent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/favorites": {
+      "get": {
+        "operationId": "AudioUserController_favorites",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/favorites/{trackId}": {
+      "put": {
+        "operationId": "AudioUserController_favorite",
+        "parameters": [
+          {
+            "name": "trackId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      },
+      "delete": {
+        "operationId": "AudioUserController_unfavorite",
+        "parameters": [
+          {
+            "name": "trackId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/playlists": {
+      "get": {
+        "operationId": "AudioUserController_playlists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      },
+      "post": {
+        "operationId": "AudioUserController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/playlists/{id}": {
+      "get": {
+        "operationId": "AudioUserController_playlist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      },
+      "patch": {
+        "operationId": "AudioUserController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      },
+      "delete": {
+        "operationId": "AudioUserController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/me/audio/playlists/{id}/tracks": {
+      "post": {
+        "operationId": "AudioUserController_add",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/admin/audio/albums": {
+      "get": {
+        "operationId": "AdminAudioAlbumController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "post": {
+        "operationId": "AdminAudioAlbumController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/export": {
+      "get": {
+        "operationId": "AdminAudioAlbumController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/{id}": {
+      "get": {
+        "operationId": "AdminAudioAlbumController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminAudioAlbumController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminAudioAlbumController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/import": {
+      "post": {
+        "operationId": "AdminAudioAlbumController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/transition": {
+      "post": {
+        "operationId": "AdminAudioAlbumController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/{id}/transition": {
+      "post": {
+        "operationId": "AdminAudioAlbumController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/{id}/versions": {
+      "get": {
+        "operationId": "AdminAudioAlbumController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminAudioAlbumController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/albums/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminAudioAlbumController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks": {
+      "get": {
+        "operationId": "AdminAudioTrackController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "post": {
+        "operationId": "AdminAudioTrackController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/export": {
+      "get": {
+        "operationId": "AdminAudioTrackController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/{id}": {
+      "get": {
+        "operationId": "AdminAudioTrackController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminAudioTrackController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminAudioTrackController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/import": {
+      "post": {
+        "operationId": "AdminAudioTrackController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/transition": {
+      "post": {
+        "operationId": "AdminAudioTrackController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/{id}/transition": {
+      "post": {
+        "operationId": "AdminAudioTrackController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/{id}/versions": {
+      "get": {
+        "operationId": "AdminAudioTrackController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminAudioTrackController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/admin/audio/tracks/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminAudioTrackController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:audio"
+        ]
+      }
+    },
+    "/names": {
+      "get": {
+        "operationId": "NamesPublicController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/names/meta": {
+      "get": {
+        "operationId": "NamesPublicController_meta",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/names/letters": {
+      "get": {
+        "operationId": "NamesPublicController_letters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/names/shared/{token}": {
+      "get": {
+        "operationId": "NamesPublicController_shared",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/names/{id}": {
+      "get": {
+        "operationId": "NamesPublicController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/names/{id}/share": {
+      "get": {
+        "operationId": "NamesPublicController_share",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/me/names/favorites": {
+      "get": {
+        "operationId": "NamesUserController_favorites",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/me/names/favorites/{id}": {
+      "put": {
+        "operationId": "NamesUserController_favorite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "names"
+        ]
+      },
+      "delete": {
+        "operationId": "NamesUserController_unfavorite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/me/names/shares": {
+      "post": {
+        "operationId": "NamesUserController_share",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "names"
+        ]
+      }
+    },
+    "/admin/names": {
+      "get": {
+        "operationId": "AdminBabyNameController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      },
+      "post": {
+        "operationId": "AdminBabyNameController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/export": {
+      "get": {
+        "operationId": "AdminBabyNameController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/{id}": {
+      "get": {
+        "operationId": "AdminBabyNameController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminBabyNameController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminBabyNameController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/import": {
+      "post": {
+        "operationId": "AdminBabyNameController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/transition": {
+      "post": {
+        "operationId": "AdminBabyNameController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/{id}/transition": {
+      "post": {
+        "operationId": "AdminBabyNameController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/{id}/versions": {
+      "get": {
+        "operationId": "AdminBabyNameController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminBabyNameController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/admin/names/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminBabyNameController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:names"
+        ]
+      }
+    },
+    "/kids/stories": {
+      "get": {
+        "operationId": "KidsPublicController_stories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/kids/stories/{id}": {
+      "get": {
+        "operationId": "KidsPublicController_story",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/kids/gate/challenge": {
+      "get": {
+        "operationId": "KidsPublicController_challenge",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/kids/stories/{id}/quiz": {
+      "post": {
+        "operationId": "KidsOptionalController_quiz",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/kids/gate/challenge/verify": {
+      "post": {
+        "operationId": "KidsOptionalController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/me/kids/progress": {
+      "get": {
+        "operationId": "KidsUserController_progress",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/me/kids/progress/{storyId}": {
+      "put": {
+        "operationId": "KidsUserController_saveProgress",
+        "parameters": [
+          {
+            "name": "storyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/me/kids/gate/pin": {
+      "post": {
+        "operationId": "KidsUserController_verifyPin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/me/kids/settings": {
+      "get": {
+        "operationId": "KidsUserController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "kids"
+        ]
+      },
+      "put": {
+        "operationId": "KidsUserController_saveSettings",
+        "parameters": [
+          {
+            "name": "x-parental-gate",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "kids"
+        ]
+      }
+    },
+    "/admin/kids/stories": {
+      "get": {
+        "operationId": "AdminKidsStoryController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      },
+      "post": {
+        "operationId": "AdminKidsStoryController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/export": {
+      "get": {
+        "operationId": "AdminKidsStoryController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/{id}": {
+      "get": {
+        "operationId": "AdminKidsStoryController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminKidsStoryController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminKidsStoryController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/import": {
+      "post": {
+        "operationId": "AdminKidsStoryController_import",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/transition": {
+      "post": {
+        "operationId": "AdminKidsStoryController_bulkTransition",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/{id}/transition": {
+      "post": {
+        "operationId": "AdminKidsStoryController_transition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/{id}/versions": {
+      "get": {
+        "operationId": "AdminKidsStoryController_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/{id}/versions/{version}": {
+      "get": {
+        "operationId": "AdminKidsStoryController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
+        ]
+      }
+    },
+    "/admin/kids/stories/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "AdminKidsStoryController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:kids"
         ]
       }
     },
