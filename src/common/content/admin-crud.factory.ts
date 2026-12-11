@@ -114,6 +114,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       registry.register({
         entityType: opts.entityType,
         module,
+        path: opts.path,
         table: opts.table,
         workflow: !!opts.workflow,
         localizedFields: opts.localizedFields ?? [],

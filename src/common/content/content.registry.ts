@@ -5,6 +5,8 @@ import type { AdminModule } from '../../db/core.schema.js';
 export interface ContentTypeRegistration {
   entityType: string;
   module: AdminModule;
+  /** Admin route under /admin (e.g. 'pranayam/types'), for links from cross-module views. */
+  path?: string;
   table: PgTable;
   /** Has the draft→review→approved→published workflow columns. */
   workflow: boolean;

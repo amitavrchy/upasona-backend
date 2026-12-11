@@ -139,6 +139,35 @@ export class ContentService {
     return row;
   }
 
+  /**
+   * Merge translations into a row's localized fields (translations permission, any status).
+   * `fields` maps a localized column to the locales being set; other locales are kept.
+   */
+  async translate(entityType: string, id: string, fields: Record<string, Partial<Record<string, string>>>, actor: AuthUser): Promise<Row> {
+    const reg = this.registry.get(entityType);
+    if (!reg) throw new NotFoundException('Unknown content type');
+    const table = reg.table as AnyTable;
+    const current = await this.get(table, id);
+    const values: Record<string, unknown> = {};
+    for (const [field, texts] of Object.entries(fields)) {
+      if (!reg.localizedFields.includes(field)) throw new BadRequestException(`${field} is not a translatable field`);
+      const merged: Record<string, string> = { ...current[field] };
+      for (const [locale, text] of Object.entries(texts)) {
+        if (text?.trim()) merged[locale] = text.trim();
+        else if (locale !== 'bn') delete merged[locale];
+      }
+      if (!merged.bn) throw new BadRequestException(`${field}: Bangla (bn) text is required`);
+      values[field] = merged;
+    }
+    if (!Object.keys(values).length) return current;
+    if (this.col(table, 'updatedBy')) values.updatedBy = actor.id;
+    if (this.col(table, 'version')) values.version = sql`${table.version} + 1`;
+    const [row] = (await this.db.update(table).set(values as any).where(eq(table.id, id)).returning()) as Row[];
+    if (this.col(table, 'version')) await this.snapshot(entityType, row!, actor, 'translated');
+    await this.changed(table);
+    return row!;
+  }
+
   async remove(table: AnyTable, id: string): Promise<void> {
     try {
       const rows = await this.db.delete(table).where(eq((table as any).id, id)).returning({ id: (table as any).id });

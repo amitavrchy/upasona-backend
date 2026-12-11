@@ -26,6 +26,7 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Area | User and public routes | Admin routes |
 |---|---|---|
 | Auth and account | `/auth/otp/request`, `/auth/otp/verify`, `/auth/google`, `/auth/apple`, `/auth/refresh`, `/auth/logout[-all]`, `/me`, `/me/export`, `DELETE /me` | `/admin/users`, `/admin/roles`, `/admin/audit` |
+| Content (cross-module) | n/a | `/admin/content/types`, `/admin/content/review` (review queue), `/admin/content/translations[/summary]`, `PATCH /admin/content/translations/{entityType}/{id}` |
 | Catalog and settings | `/regions`, `/sources`, `/settings` | `/admin/regions`, `/admin/sources`, `/admin/settings`, `/admin/media` |
 | Notifications | `/notifications/devices`, `/notifications/prefs`, `/notifications/inbox` | `/admin/notifications/campaigns` (segments, schedule, A/B), templates, delivery log |
 | Sync | `GET /sync?since=&domains=`, `POST /sync` | n/a |
