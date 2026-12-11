@@ -5,7 +5,7 @@ import { z } from 'zod';
 /** Zod → OpenAPI 3.0, documenting Date params as ISO strings instead of failing on them. */
 function zodConverter(schema: unknown, { schemaType }: { schemaType: 'input' | 'output' }) {
   if (!(schema instanceof z.ZodType)) return undefined;
-  return z.toJSONSchema(schema, {
+  const json = z.toJSONSchema(schema, {
     target: 'openapi-3.0',
     io: schemaType,
     unrepresentable: 'any',
@@ -17,6 +17,9 @@ function zodConverter(schema: unknown, { schemaType }: { schemaType: 'input' | '
       }
     },
   }) as Record<string, unknown>;
+  // @nestjs/swagger expects { schema, components }; a bare schema documents every body as an empty object.
+  delete json.$schema;
+  return { schema: json };
 }
 
 export function buildOpenApiDocument(app: INestApplication) {
