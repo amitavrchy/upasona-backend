@@ -11,6 +11,7 @@ import { DbModule } from './db/db.module.js';
 import { ObserveModule } from './observe.js';
 import { AuditModule } from './common/audit/audit.module.js';
 import { ContentModule } from './common/content/content.module.js';
+import { ModerationModule } from './common/moderation/moderation.module.js';
 import { CryptoModule } from './common/crypto/crypto.module.js';
 import { AllExceptionsFilter } from './common/http/http-exception.filter.js';
 import { RateLimitModule } from './common/http/rate-limit.module.js';
@@ -82,6 +83,7 @@ import { FEATURE_MODULES } from './feature-modules.js';
     RbacModule,
     AuditModule,
     ContentModule,
+    ModerationModule,
     SchedulerModule,
     UsersModule,
     AuthModule,

@@ -77,7 +77,7 @@ const syncSettings = userSettingsSchema.extend({ clientUpdatedAt: z.coerce.date(
 @Module({
   controllers: [UpasonaPublicController, UpasonaUserController, UpasonaAdminController, SessionsAdmin, SchedulesAdmin, BenefitCardsAdmin, NudgesAdmin],
   providers: [UpasonaService, UpasonaAdminService, UpasonaReminders],
-  exports: [UpasonaService],
+  exports: [UpasonaService, UpasonaAdminService],
 })
 export class UpasonaModule implements OnModuleInit {
   constructor(

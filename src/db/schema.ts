@@ -1,6 +1,7 @@
 // Aggregates every table for drizzle-kit and typed queries. Each feature owns its own *.schema.ts.
 export * from './columns.js';
 export * from './core.schema.js';
+export * from '../common/moderation/moderation.schema.js';
 export * from '../modules/upasona/upasona.schema.js';
 export * from '../modules/pranayam/pranayam.schema.js';
 export * from '../modules/ashtanga/ashtanga.schema.js';
@@ -15,3 +16,9 @@ export * from '../modules/audio/audio.schema.js';
 export * from '../modules/names/names.schema.js';
 export * from '../modules/kids/kids.schema.js';
 export * from '../modules/chatbot/chatbot.schema.js';
+export * from '../modules/temples/temples.schema.js';
+export * from '../modules/pandits/pandits.schema.js';
+export * from '../modules/donations/donations.schema.js';
+export * from '../modules/events/events.schema.js';
+export * from '../modules/forum/forum.schema.js';
+export * from '../modules/analytics/analytics.schema.js';

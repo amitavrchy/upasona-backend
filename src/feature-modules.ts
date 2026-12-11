@@ -1,3 +1,9 @@
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
+import { DonationsModule } from './modules/donations/donations.module.js';
+import { EventsModule } from './modules/events/events.module.js';
+import { ForumModule } from './modules/forum/forum.module.js';
+import { PanditsModule } from './modules/pandits/pandits.module.js';
+import { TemplesModule } from './modules/temples/temples.module.js';
 import { AudioModule } from './modules/audio/audio.module.js';
 import { ChatbotModule } from './modules/chatbot/chatbot.module.js';
 import { AshtangaModule } from './modules/ashtanga/ashtanga.module.js';
@@ -29,4 +35,10 @@ export const FEATURE_MODULES = [
   NamesModule,
   KidsModule,
   ChatbotModule,
+  TemplesModule,
+  PanditsModule,
+  DonationsModule,
+  EventsModule,
+  ForumModule,
+  AnalyticsModule,
 ];

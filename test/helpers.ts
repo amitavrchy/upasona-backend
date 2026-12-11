@@ -18,7 +18,7 @@ export interface TestContext {
 
 export async function createTestApp(): Promise<TestContext> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<INestApplication<App>>();
+  const app = moduleRef.createNestApplication<INestApplication<App>>({ rawBody: true });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   await app.init();
   const db = app.get<Database>(getDrizzleToken());
@@ -40,7 +40,7 @@ export async function resetDb(db: Database) {
 
 /** Drop app keys (caches, leaderboards, gate tokens, rate limits) from the test Redis; queue data stays. */
 export async function resetRedis(redis: Redis) {
-  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'chat:*', 'throttle:*']) {
+  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'chat:*', 'forum:*', 'an:*', 'throttle:*']) {
     let cursor = '0';
     do {
       const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 500);

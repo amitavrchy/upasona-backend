@@ -1,3 +1,5 @@
+// fontkit shapes Bangla/Devanagari with generator code compiled for regenerator.
+import 'regenerator-runtime/runtime.js';
 import { readFile } from 'node:fs/promises';
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';

@@ -20,4 +20,95 @@ flowchart LR
   M -.local alarms.-> OS[AlarmManager / UNNotifications]
 ```
 
-_The sections below are completed in later milestones._
+## Repositories
+Upasona ships as four repositories. They share no code: the backend publishes `docs/openapi.json`, and each client generates or hand-writes its own typed client from it.
+
+| Repo | Role |
+|---|---|
+| `upasona-backend` | This NestJS API, background workers and scheduled jobs |
+| `upasona-admin` | Next.js admin panel (RBAC, content workflow, dashboard) |
+| `upasona-client` | Next.js PWA for users on the web |
+| `upasona-mobile` | Flutter app (Android and iOS), offline-first with native alarms |
+
+## Process layout
+One Node process serves HTTP and runs the BullMQ workers. Scale it horizontally: recurring jobs are BullMQ job schedulers (`upsertJobScheduler`), so each run executes once across all instances, and queue jobs are spread over the instances. Every job retries with backoff.
+
+| Queue / job | What it does |
+|---|---|
+| `notifications` | Push (FCM), email and inbox delivery that respects categories, windows, quiet hours and the daily cap; admin campaigns (segment resolution, A/B variants) |
+| `reminders` | Delayed per-user jobs (`RemindersService.schedule(kind, key, fireAt)`): upasona pre-reminders and nudges, plan reminders, panjika and event reminders, pandit booking reminders |
+| `ingestion` | Crawl allowlisted sites, chunk, embed and index; PDF indexing |
+| `privacy` | Builds data-export archives |
+| `scheduler` | Nightly panjika precompute, daily-content auto-fill, analytics roll-up and retention purge, donation reconciliation (15 min), pandit housekeeping (hourly), event reminder planning (hourly), re-crawls |
+
+## Source layout
+```
+src/
+  config/          env schema (Zod), validated at boot
+  db/              Drizzle setup, shared columns, core schema, migrate and seed scripts
+  common/          cross-cutting building blocks (below)
+  modules/         one folder per feature: schema, service, controllers, admin CRUD, tests
+  feature-modules.ts  the list of product modules wired into AppModule
+```
+Each feature module owns its tables (`*.schema.ts`), public and user controllers, an admin controller built with `createAdminCrudController`, and registrations for sync, privacy export and scheduled jobs.
+
+## Cross-cutting building blocks
+| Concern | Where | How |
+|---|---|---|
+| Authentication | `modules/auth` | Email/phone OTP, Google and Apple ID tokens; short-lived JWT access tokens and rotating refresh tokens (reuse revokes the whole family) |
+| Authorization | `modules/rbac` | Roles `super_admin`, `editor`, `moderator`, `content_reviewer`, `user`; a per-module action matrix (`read`, `write`, `review`, `publish`, `delete`) editable by super admins; `@AdminAccess(module, action)` on every admin route |
+| Content workflow | `common/content` | `draft → review → approved → published` (plus `archived`), scheduled `publishAt`, a version snapshot per change in `content_versions`, and mandatory `sourceId` / `license` / `attribution` on every content table |
+| Admin CRUD | `common/content/admin-crud.factory.ts` | List/search/filter, create, update, delete, workflow transitions, bulk transitions, CSV/JSON import (dry run with a per-row report) and export, for every content type |
+| Audit | `common/audit` | An interceptor records every admin write: actor, action, entity, before/after diff, IP |
+| Localization | `common/localized.ts`, `common/i18n` | Content fields are JSONB `{ bn, en?, hi?, sa? }` (bn required); responses pick the request locale with a bn fallback; server messages come from `catalogs.ts` |
+| Sync | `modules/sync` | `GET /sync?since=&domains=` returns changed rows and tombstones per domain plus a `serverTime` for the next pull; `POST /sync` pushes batches under an `Idempotency-Key`; conflicts resolve last-write-wins on `clientUpdatedAt` |
+| Encryption | `common/crypto` | Journals and practice notes are encrypted with a per-user AES-256-GCM key, itself wrapped by `MASTER_KEY` |
+| Privacy | `modules/privacy` | Each module registers an exporter; `POST /me/export` builds a JSON archive; `DELETE /me` erases the account |
+| Caching | `common/redis` | `RedisCache.wrap` caches public reads under `pub:<module>:*`; admin writes clear the module prefix |
+| Rate limits | `common/http/rate-limit.module.ts` | Global throttler in Redis; tighter limits on OTP and auth routes and on starting a donation; per-user hourly quotas for chat questions and forum posts |
+| Moderation | `common/moderation` | Shared text filter (threats, admin terms, links, spam patterns, out-of-scope topics) for forum posts, answers and pandit reviews |
+| Scope guard | `common/scope/out-of-scope.ts` | Refuses titles and categories naming excluded topics (Puran, puja vidhi, vrata katha, Jyotish, japa counter, Shraddha and related rites) |
+| Media | `modules/media` | Presigned S3 uploads and signed download URLs (optionally behind `CDN_BASE_URL`) |
+
+## Request path
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API as NestJS
+  participant G as Guards
+  participant S as Service
+  participant R as Redis
+  participant DB as Postgres
+  C->>API: HTTPS request (Bearer JWT, Accept-Language)
+  API->>G: helmet, CORS, throttler, auth, RBAC
+  G->>S: validated input (Zod)
+  S->>R: cache lookup (public reads)
+  alt cache miss
+    S->>DB: Drizzle query
+    S->>R: store
+  end
+  S-->>C: JSON (localized, signed media URLs)
+  Note over API: admin writes are audited and clear the module cache
+```
+
+## Chatbot (RAG)
+```mermaid
+flowchart LR
+  Sites[Allowlisted sites] -->|robots.txt-compliant crawl| Chunk
+  PDFs[Library and uploaded PDFs] --> Chunk
+  Chunk[Chunks of ~1800 chars<br/>250 overlap] --> Embed[Voyage embeddings]
+  Embed --> Vec[(pgvector HNSW)]
+  Q[User question] --> Filter[Abuse and scope filter]
+  Filter --> Retrieve[Top-K above similarity threshold<br/>+ tradition filter]
+  Vec --> Retrieve
+  Retrieve -->|no passages| NF[Not-found reply]
+  Retrieve --> Claude[claude-opus-5-5<br/>search_result blocks + citations]
+  Claude -->|zero citations or refusal| NF
+  Claude --> SSE[SSE stream with citations]
+```
+
+## Payments (donations)
+Each gateway (bKash, SSLCommerz, Stripe, Razorpay) implements one interface: create a checkout, parse a webhook or return, verify, refund. The server never trusts the client's result. A donation is marked paid only when a signed webhook or a server-side verification call confirms it, and the amount and currency must match. Events are deduplicated by `(gateway, eventId)`. Receipt numbers (`UPS-YYYY-######`) come from a database sequence, and a 15-minute job reconciles pending payments.
+
+## Analytics
+Daily and monthly active users are counted with Redis HyperLogLog, recorded on authenticated requests, so there are no per-user rows. Product events (`POST /analytics/events`) are stored only with consent, under a keyed-hash pseudonym, and purged after 180 days. A nightly job rolls the counts into `analytics_daily` for the admin dashboard.

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { I18nService } from '@nestjs/i18n';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import {
@@ -9,6 +10,7 @@ import {
   users,
   type NotificationCategory,
 } from '../../db/core.schema.js';
+import { pickText, type LocalizedText } from '../../common/localized.js';
 import { FcmSender, type PushMessage } from './fcm.sender.js';
 import { inRange, localHm } from './quiet-hours.js';
 
@@ -32,7 +34,22 @@ export class NotificationsService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly fcm: FcmSender,
+    private readonly i18n: I18nService,
   ) {}
+
+  /** Send a message written from i18n keys in the user's own language. */
+  async notifyUser(
+    userId: string,
+    opts: Omit<SendOptions, 'title' | 'body'> & { titleKey: string; bodyKey: string; args?: Record<string, string | number | Partial<LocalizedText> | null> },
+  ) {
+    const [u] = await this.db.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
+    const locale = u?.locale ?? 'bn';
+    // Localized values (names, titles) are picked in the recipient's language.
+    const args = Object.fromEntries(Object.entries(opts.args ?? {}).map(([k, v]) => [k, v !== null && typeof v === 'object' ? pickText(v, locale) : (v ?? '')]));
+    const t = (key: string) => this.i18n.translate(key, { locale, args });
+    const { titleKey, bodyKey, args: _args, ...rest } = opts;
+    return this.sendToUser(userId, { ...rest, title: t(titleKey), body: t(bodyKey) });
+  }
 
   async prefs(userId: string) {
     const [row] = await this.db.select().from(notificationPrefs).where(eq(notificationPrefs.userId, userId));

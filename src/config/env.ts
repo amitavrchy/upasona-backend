@@ -88,12 +88,22 @@ export const envSchema = z.object({
   BKASH_USERNAME: z.string().optional(),
   BKASH_PASSWORD: z.string().optional(),
   PAYMENT_RETURN_URL: z.string().default('http://localhost:3001/donations/return'),
+  /** Tests only: route every gateway API call to this mock server (refused in production). */
+  PAYMENT_MOCK_BASE_URL: z.url().optional(),
 
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
   MISSED_UPASONA_NUDGE_DELAY_MINUTES: z.coerce.number().int().positive().default(90),
 
   OBSERVE_APP_KEY: z.string().optional(),
   OBSERVE_APP_SECRET: z.string().optional(),
+}).superRefine((env, ctx) => {
+  // Production must not boot with the example secrets or any dev/test shortcut.
+  if (env.NODE_ENV !== 'production') return;
+  const refuse = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+  if (env.JWT_SECRET.includes('dev-only') || env.JWT_SECRET.includes('test-secret')) refuse('JWT_SECRET', 'Set a real JWT_SECRET (openssl rand -base64 32)');
+  if (Buffer.from(env.MASTER_KEY, 'base64').toString().startsWith('dev-only')) refuse('MASTER_KEY', 'Set a real MASTER_KEY (openssl rand -base64 32)');
+  if (env.OTP_DEV_CODE) refuse('OTP_DEV_CODE', 'OTP_DEV_CODE must not be set in production');
+  if (env.PAYMENT_MOCK_BASE_URL) refuse('PAYMENT_MOCK_BASE_URL', 'PAYMENT_MOCK_BASE_URL must not be set in production');
 });
 
 export type Env = z.infer<typeof envSchema>;

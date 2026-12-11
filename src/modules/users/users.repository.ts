@@ -1,10 +1,15 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { authIdentities, users } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
 import type { AuthUser } from './user.types.js';
+import type { Redis } from 'ioredis';
+import { REDIS } from '../../common/redis/redis.module.js';
+
+/** Redis HyperLogLog of the users active on a UTC day (unique counts without storing who). */
+export const dauKey = (date: string) => `an:dau:${date}`;
 
 const authColumns = {
   id: users.id,
@@ -20,7 +25,10 @@ const authColumns = {
 
 @Injectable()
 export class UsersRepository {
-  constructor(@InjectDrizzle() private readonly db: Database) {}
+  constructor(
+    @InjectDrizzle() private readonly db: Database,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
 
   async findAuthUser(id: string): Promise<AuthUser | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -31,6 +39,13 @@ export class UsersRepository {
       .update(users)
       .set({ lastActiveAt: new Date() })
       .where(sql`${users.id} = ${id} and (${users.lastActiveAt} is null or ${users.lastActiveAt} < now() - interval '1 minute')`)
+      .catch(() => undefined);
+    const key = dauKey(new Date().toISOString().slice(0, 10));
+    void this.redis
+      .pipeline()
+      .pfadd(key, id)
+      .expire(key, 400 * 86_400, 'NX')
+      .exec()
       .catch(() => undefined);
     return row;
   }
