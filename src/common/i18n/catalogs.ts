@@ -21,7 +21,7 @@ export const catalogs: I18nCatalogs = {
       missedBody: 'উপাসনা যেকোনো সময় শুরু করা যায়। কয়েক মিনিটই যথেষ্ট।',
     },
     export: { ready: 'আপনার ডেটা এক্সপোর্ট প্রস্তুত।' },
-    chatbot: { notFound: 'অনুমোদিত উৎসগুলিতে এ বিষয়ে কিছু খুঁজে পাইনি।', blocked: 'দুঃখিত, এই বিষয়ে উত্তর দেওয়া সম্ভব নয়।' },
+    chatbot: { notFound: 'অনুমোদিত উৎসগুলিতে এ বিষয়ে কিছু খুঁজে পাইনি।', blocked: 'দুঃখিত, এই বিষয়ে উত্তর দেওয়া সম্ভব নয়।', error: 'এখন উত্তর দেওয়া যাচ্ছে না, একটু পরে আবার চেষ্টা করুন।' },
     errors: { tooManyOtp: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', invalidOtp: 'কোডটি সঠিক নয় বা মেয়াদ শেষ।' },
   },
   en: {
@@ -43,7 +43,7 @@ export const catalogs: I18nCatalogs = {
       missedBody: 'You can begin your upasona any time. Even a few minutes help.',
     },
     export: { ready: 'Your data export is ready.' },
-    chatbot: { notFound: "I couldn't find this in the approved sources.", blocked: "Sorry, I can't answer on this topic." },
+    chatbot: { notFound: "I couldn't find this in the approved sources.", blocked: "Sorry, I can't answer on this topic.", error: "I can't answer right now; please try again shortly." },
     errors: { tooManyOtp: 'Too many attempts. Please try again later.', invalidOtp: 'The code is incorrect or has expired.' },
   },
   hi: {
@@ -65,7 +65,7 @@ export const catalogs: I18nCatalogs = {
       missedBody: 'उपासना कभी भी शुरू की जा सकती है। कुछ मिनट भी पर्याप्त हैं।',
     },
     export: { ready: 'आपका डेटा एक्सपोर्ट तैयार है।' },
-    chatbot: { notFound: 'स्वीकृत स्रोतों में यह जानकारी नहीं मिली।', blocked: 'क्षमा करें, इस विषय पर उत्तर नहीं दिया जा सकता।' },
+    chatbot: { notFound: 'स्वीकृत स्रोतों में यह जानकारी नहीं मिली।', blocked: 'क्षमा करें, इस विषय पर उत्तर नहीं दिया जा सकता।', error: 'अभी उत्तर नहीं दिया जा सकता, थोड़ी देर बाद पुनः प्रयास करें।' },
     errors: { tooManyOtp: 'बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।', invalidOtp: 'कोड गलत है या समाप्त हो गया है।' },
   },
   sa: {
@@ -73,5 +73,6 @@ export const catalogs: I18nCatalogs = {
     scripture: { reminderTitle: 'अद्यतनः पाठः', reminderBody: '{plan}: दिनम् {day}' },
     mantra: { title: 'अद्यतनः मन्त्रः' },
     upasona: { morningTitle: 'प्रातःसन्ध्योपासनम्', eveningTitle: 'सायंसन्ध्योपासनम्' },
+    chatbot: { notFound: 'अनुमोदितेषु स्रोतस्सु एतत् न लब्धम्।', blocked: 'क्षम्यताम्, अस्मिन् विषये उत्तरं दातुं न शक्यते।', error: 'इदानीम् उत्तरं न शक्यम्, किञ्चित्कालानन्तरं पुनः प्रयतताम्।' },
   },
 };

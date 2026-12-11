@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { syncBatches, syncTombstones } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
 import { SyncRegistry, type SyncPushResult } from './sync.registry.js';
+
+/** Overlap re-read on every incremental pull. */
+export const SYNC_OVERLAP_MS = 5000;
 
 @Injectable()
 export class SyncService {
@@ -13,8 +16,13 @@ export class SyncService {
     private readonly registry: SyncRegistry,
   ) {}
 
-  async pull(userId: string, domains: string[], since: Date | null) {
-    const serverTime = new Date();
+  async pull(userId: string, domains: string[], cursor: Date | null) {
+    // The cursor comes from the database clock (row timestamps use now()), and each pull re-reads a
+    // short overlap so rows from transactions that committed late are not missed. Re-delivery is
+    // harmless: clients apply records idempotently with last write wins.
+    const { rows } = await this.db.execute<{ now: Date }>(sql`select now() as now`);
+    const serverTime = new Date(rows[0].now);
+    const since = cursor ? new Date(cursor.getTime() - SYNC_OVERLAP_MS) : null;
     const names = domains.length ? domains : this.registry.names();
     const changes: Record<string, { upserts: Record<string, unknown>[]; deletes: string[] }> = {};
     for (const name of names) {

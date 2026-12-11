@@ -14,3 +14,4 @@ export * from '../modules/panjika/panjika.schema.js';
 export * from '../modules/audio/audio.schema.js';
 export * from '../modules/names/names.schema.js';
 export * from '../modules/kids/kids.schema.js';
+export * from '../modules/chatbot/chatbot.schema.js';

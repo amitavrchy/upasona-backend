@@ -40,7 +40,7 @@ export async function resetDb(db: Database) {
 
 /** Drop app keys (caches, leaderboards, gate tokens, rate limits) from the test Redis; queue data stays. */
 export async function resetRedis(redis: Redis) {
-  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'throttle:*']) {
+  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'chat:*', 'throttle:*']) {
     let cursor = '0';
     do {
       const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 500);

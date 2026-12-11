@@ -70,9 +70,10 @@ export const envSchema = z.object({
   CHAT_MAX_QUESTIONS_PER_HOUR: z.coerce.number().int().positive().default(30),
   VOYAGE_API_KEY: z.string().optional(),
   VOYAGE_MODEL: z.string().default('voyage-3.5'),
-  EMBEDDING_DIMENSIONS: z.coerce.number().int().default(1024),
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.45),
   RAG_TOP_K: z.coerce.number().int().positive().default(6),
+  /** Minimum pause between requests to one site while crawling (robots.txt Crawl-delay wins when longer). */
+  CRAWL_DELAY_MS: z.coerce.number().int().min(0).default(1000),
 
   PAYMENT_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
   STRIPE_SECRET_KEY: z.string().optional(),

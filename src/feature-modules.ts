@@ -1,4 +1,5 @@
 import { AudioModule } from './modules/audio/audio.module.js';
+import { ChatbotModule } from './modules/chatbot/chatbot.module.js';
 import { AshtangaModule } from './modules/ashtanga/ashtanga.module.js';
 import { DailyModule } from './modules/daily/daily.module.js';
 import { GamificationModule } from './modules/gamification/gamification.module.js';
@@ -27,4 +28,5 @@ export const FEATURE_MODULES = [
   AudioModule,
   NamesModule,
   KidsModule,
+  ChatbotModule,
 ];

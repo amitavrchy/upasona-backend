@@ -20,6 +20,10 @@ export default defineConfig({
       MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
       OTP_DEV_CODE: '000000',
       APPLE_CLIENT_IDS: 'com.softvence.upasona',
+      // Chatbot: local hashed embeddings + scripted answerer, no crawl delay.
+      VOYAGE_API_KEY: '',
+      RAG_MIN_SIMILARITY: '0.2',
+      CRAWL_DELAY_MS: '0',
     },
   },
 });
