@@ -1,0 +1,31 @@
+import { ADMIN_ACTIONS, ADMIN_MODULES, type AdminAction, type AdminModule, type UserRole } from '../../db/core.schema.js';
+
+const CONTENT: AdminModule[] = [
+  'upasona', 'pranayam', 'ashtanga', 'scripture', 'daily_content', 'library', 'panjika', 'audio', 'sanskrit',
+  'quiz', 'names', 'kids', 'temples', 'events', 'pandits', 'donations', 'media', 'sources', 'regions',
+  'translations', 'chatbot',
+];
+
+export type PermissionMatrix = Partial<Record<UserRole, Partial<Record<AdminModule, AdminAction[]>>>>;
+
+/** Starting matrix; Super Admin can change it from the admin panel (role_permissions table). */
+export function defaultPermissions(): PermissionMatrix {
+  const all = Object.fromEntries(ADMIN_MODULES.map((m) => [m, [...ADMIN_ACTIONS]])) as Record<AdminModule, AdminAction[]>;
+  const editor: Partial<Record<AdminModule, AdminAction[]>> = { dashboard: ['read'], notifications: ['read', 'write'] };
+  const reviewer: Partial<Record<AdminModule, AdminAction[]>> = { dashboard: ['read'] };
+  for (const m of CONTENT) {
+    editor[m] = ['read', 'write', 'publish', 'delete'];
+    reviewer[m] = ['read', 'review'];
+  }
+  const moderator: Partial<Record<AdminModule, AdminAction[]>> = {
+    dashboard: ['read'],
+    users: ['read'],
+    forum: ['read', 'write', 'review', 'delete'],
+    chatbot: ['read', 'review'],
+    temples: ['read', 'review'],
+    pandits: ['read', 'review'],
+    events: ['read', 'review'],
+    audit: ['read'],
+  };
+  return { super_admin: all, editor, content_reviewer: reviewer, moderator };
+}

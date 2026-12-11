@@ -1,0 +1,227 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  type Type,
+} from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiTags } from '@nestjs/swagger';
+import type { SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { z, type ZodType } from 'zod';
+import { contentStatus, type ContentStatus } from '../../db/columns.js';
+import type { AdminModule } from '../../db/core.schema.js';
+import { AdminAccess } from '../../modules/rbac/admin-access.decorator.js';
+import type { AuthUser } from '../../modules/users/user.types.js';
+import { ContentRegistry } from './content.registry.js';
+import { ContentService } from './content.service.js';
+import { parseCsv, toCsv } from './csv.js';
+
+export const uuidParam = z.uuid();
+
+export interface AdminCrudOptions<C extends ZodType, U extends ZodType, F extends z.ZodObject = z.ZodObject> {
+  /** Route under /admin, e.g. 'upasona/benefit-cards'. */
+  path: string;
+  module: AdminModule;
+  entityType: string;
+  table: PgTable;
+  create: C;
+  update: U;
+  /** Uses the review workflow (status/publishAt/version columns). */
+  workflow?: boolean;
+  localizedFields?: string[];
+  labelField?: string;
+  searchColumns?: () => PgColumn[];
+  /** Extra list filters, e.g. { textId } → eq(verses.textId, textId). */
+  filters?: F;
+  where?: (filters: z.infer<F>) => SQL | undefined;
+  orderColumn?: () => PgColumn;
+  /** Transform validated input before it is written (e.g. compute derived columns). */
+  beforeWrite?: (data: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
+}
+
+type ListQuery = { limit: number; cursor?: string; q?: string; status?: ContentStatus };
+
+const transitionSchema = z.object({
+  to: z.enum(contentStatus.enumValues),
+  note: z.string().max(500).optional(),
+  publishAt: z.coerce.date().nullable().optional(),
+});
+
+const importSchema = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())).max(5000).optional(),
+  csv: z.string().max(10_000_000).optional(),
+  dryRun: z.boolean().default(false),
+});
+
+/**
+ * Builds a full admin controller for one table: list/search/filter, get, create, update,
+ * delete, workflow transitions, version history/restore, and bulk import/export (JSON or CSV
+ * with dotted headers such as "title.bn"). Each route checks the role's module permission.
+ */
+export function createAdminCrudController<C extends ZodType, U extends ZodType, F extends z.ZodObject>(
+  opts: AdminCrudOptions<C, U, F>,
+): Type<unknown> {
+  const listSchema = z
+    .object({
+      limit: z.coerce.number().int().min(1).max(200).default(50),
+      cursor: z.string().optional(),
+      q: z.string().trim().max(100).optional(),
+      status: z.enum(contentStatus.enumValues).optional(),
+    })
+    .extend(opts.filters?.shape ?? {});
+  const exportSchema = z.object({ format: z.enum(['json', 'csv']).default('json') }).extend(opts.filters?.shape ?? {});
+  const module = opts.module;
+  const prepare = async (data: unknown) => (opts.beforeWrite ? opts.beforeWrite(data as Record<string, unknown>) : (data as Record<string, unknown>));
+
+  @ApiTags(`admin:${module}`)
+  @Controller(`admin/${opts.path}`)
+  class AdminCrudController {
+    constructor(@Inject(ContentService) readonly content: ContentService, @Inject(ContentRegistry) registry: ContentRegistry) {
+      registry.register({
+        entityType: opts.entityType,
+        module,
+        table: opts.table,
+        workflow: !!opts.workflow,
+        localizedFields: opts.localizedFields ?? [],
+        labelField: opts.labelField,
+      });
+    }
+
+    @Get()
+    @AdminAccess(module, 'read')
+    list(@Query({ schema: listSchema }) raw: z.infer<typeof listSchema>) {
+      const query = raw as ListQuery;
+      return this.content.list(opts.table as never, {
+        limit: query.limit,
+        cursor: query.cursor,
+        q: query.q,
+        status: query.status,
+        searchColumns: opts.searchColumns?.(),
+        where: opts.where?.(query as z.infer<F>),
+        orderColumn: opts.orderColumn?.(),
+      });
+    }
+
+    @Get('export')
+    @AdminAccess(module, 'read')
+    async export(@Query({ schema: exportSchema }) query: z.infer<typeof exportSchema>) {
+      const all: Record<string, unknown>[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.content.list(opts.table as never, {
+          limit: 200,
+          cursor,
+          where: opts.where?.(query as z.infer<F>),
+          orderColumn: opts.orderColumn?.(),
+        });
+        all.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor && all.length < 50_000);
+      return query.format === 'csv' ? { format: 'csv', data: toCsv(all) } : { format: 'json', data: all };
+    }
+
+    @Get(':id')
+    @AdminAccess(module, 'read')
+    get(@Param('id', { schema: uuidParam }) id: string) {
+      return this.content.get(opts.table as never, id);
+    }
+
+    @Post()
+    @AdminAccess(module, 'write')
+    async create(@Body({ schema: opts.create }) body: z.infer<C>, @CurrentUser() user: AuthUser) {
+      return this.content.create(opts.table as never, opts.entityType, await prepare(body), user);
+    }
+
+    @Post('import')
+    @AdminAccess(module, 'write')
+    @HttpCode(200)
+    async import(@Body({ schema: importSchema }) body: z.infer<typeof importSchema>, @CurrentUser() user: AuthUser) {
+      const rows = body.rows ?? (body.csv ? parseCsv(body.csv) : []);
+      const errors: { row: number; message: string }[] = [];
+      const valid: Record<string, unknown>[] = [];
+      rows.forEach((raw, i) => {
+        const parsed = opts.create.safeParse(raw);
+        if (parsed.success) valid.push(parsed.data as Record<string, unknown>);
+        else errors.push({ row: i + 1, message: parsed.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ') });
+      });
+      if (body.dryRun || errors.length) return { total: rows.length, valid: valid.length, created: 0, errors };
+      let created = 0;
+      for (const [i, data] of valid.entries()) {
+        try {
+          await this.content.create(opts.table as never, opts.entityType, await prepare(data), user);
+          created++;
+        } catch (error) {
+          errors.push({ row: i + 1, message: (error as Error).message });
+        }
+      }
+      return { total: rows.length, valid: valid.length, created, errors };
+    }
+
+    @Patch(':id')
+    @AdminAccess(module, 'write')
+    async update(
+      @Param('id', { schema: uuidParam }) id: string,
+      @Body({ schema: opts.update }) body: z.infer<U>,
+      @CurrentUser() user: AuthUser,
+    ) {
+      return this.content.update(opts.table as never, opts.entityType, module, id, await prepare(body), user);
+    }
+
+    @Delete(':id')
+    @AdminAccess(module, 'delete')
+    @HttpCode(204)
+    async remove(@Param('id', { schema: uuidParam }) id: string) {
+      await this.content.remove(opts.table as never, id);
+    }
+
+    @Post(':id/transition')
+    @AdminAccess(module, 'read') // the specific permission (write/review/publish) is checked per transition
+    @HttpCode(200)
+    transition(
+      @Param('id', { schema: uuidParam }) id: string,
+      @Body({ schema: transitionSchema }) body: z.infer<typeof transitionSchema>,
+      @CurrentUser() user: AuthUser,
+    ) {
+      return this.content.transition(opts.table as never, opts.entityType, module, id, body.to, user, {
+        note: body.note,
+        publishAt: body.publishAt ?? null,
+      });
+    }
+
+    @Get(':id/versions')
+    @AdminAccess(module, 'read')
+    versions(@Param('id', { schema: uuidParam }) id: string) {
+      return this.content.versions(opts.entityType, id);
+    }
+
+    @Get(':id/versions/:version')
+    @AdminAccess(module, 'read')
+    version(@Param('id', { schema: uuidParam }) id: string, @Param('version', { schema: z.coerce.number().int().positive() }) version: number) {
+      return this.content.version(opts.entityType, id, version);
+    }
+
+    @Post(':id/versions/:version/restore')
+    @AdminAccess(module, 'write')
+    @HttpCode(200)
+    restore(
+      @Param('id', { schema: uuidParam }) id: string,
+      @Param('version', { schema: z.coerce.number().int().positive() }) version: number,
+      @CurrentUser() user: AuthUser,
+    ) {
+      return this.content.restore(opts.table as never, opts.entityType, module, id, version, user);
+    }
+  }
+
+  Object.defineProperty(AdminCrudController, 'name', {
+    value: `Admin${opts.entityType.replace(/(^|[._-])(\w)/g, (_, __, c: string) => c.toUpperCase())}Controller`,
+  });
+  return AdminCrudController;
+}

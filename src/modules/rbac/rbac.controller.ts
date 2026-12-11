@@ -1,0 +1,45 @@
+import { Body, Controller, Get, HttpCode, Param, Put } from '@nestjs/common';
+import { Can } from '@nestjs/authorization';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { ADMIN_ACTIONS, ADMIN_MODULES, userRole } from '../../db/core.schema.js';
+import type { AuthUser } from '../users/user.types.js';
+import { AdminAccess } from './admin-access.decorator.js';
+import { AdminPolicy } from './admin.policy.js';
+import { PermissionsService } from './permissions.service.js';
+
+const roleParam = z.enum(userRole.enumValues).exclude(['user', 'super_admin']);
+const roleModuleBody = z.object({ actions: z.array(z.enum(ADMIN_ACTIONS)) });
+
+@ApiTags('admin:roles')
+@ApiBearerAuth()
+@Controller('admin/rbac')
+export class RbacController {
+  constructor(private readonly permissions: PermissionsService) {}
+
+  /** The signed-in staff member's own permissions (drives the admin panel menu). */
+  @Get('me')
+  @Can(AdminPolicy, 'staff')
+  async me(@CurrentUser() user: AuthUser) {
+    return { role: user.role, permissions: await this.permissions.forRole(user.role) };
+  }
+
+  @Get('matrix')
+  @AdminAccess('roles', 'read')
+  async matrix() {
+    return { modules: ADMIN_MODULES, actions: ADMIN_ACTIONS, matrix: await this.permissions.matrix() };
+  }
+
+  @Put('matrix/:role/:module')
+  @AdminAccess('roles', 'write')
+  @HttpCode(200)
+  async set(
+    @Param('role', { schema: roleParam }) role: z.infer<typeof roleParam>,
+    @Param('module', { schema: z.enum(ADMIN_MODULES) }) module: (typeof ADMIN_MODULES)[number],
+    @Body({ schema: roleModuleBody }) body: z.infer<typeof roleModuleBody>,
+  ) {
+    await this.permissions.setRoleModule(role, module, body.actions);
+    return { role, module, actions: body.actions };
+  }
+}

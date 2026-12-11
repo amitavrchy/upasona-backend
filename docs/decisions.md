@@ -8,11 +8,11 @@
 | 2 | Client and admin are separate Next.js apps that generate their own typed client from this API's OpenAPI spec (`docs/openapi.json`) | No shared packages across repos. The spec is the contract | confirmed |
 | 3 | The mobile app ID is `com.softvence.upasona` | Store and Firebase IDs can't change later | confirmed |
 | 4 | Drizzle ORM through `@nestjs/drizzle` with the `pg` driver | First-party Nest integration, native pgvector type | default |
-| 5 | `@nestjs/authentication` (JWT plus rotating refresh tokens in Redis) and `@nestjs/authorization` policies | First-party. Reuse of a refresh token revokes its whole family | default |
+| 5 | `@nestjs/authentication` (JWT plus rotating refresh tokens stored in Postgres, `refresh_tokens` + `revoked_refresh_families`) and `@nestjs/authorization` policies | First-party. Tokens survive Redis flushes. Reuse of a refresh token revokes its whole family | default |
 | 6 | Localized content is stored as JSONB `LocalizedText {bn, en, hi?, sa?}`, with bn as the default | One row per item. Missing translations are easy to list | default |
 | 7 | Content workflow: `status` draft/review/approved/published, `publish_at`, `version`, and `content_versions` snapshots | A single workflow and versioning model for every module | default |
 | 8 | Every content item has a `source_id` and a mandatory `license` | Copyright requirement. The UI shows the source label | default |
-| 9 | Sync: last write wins on `client_updated_at`, tombstones, an `Idempotency-Key` on batches | Brief requirement. Safe to retry offline | default |
+| 9 | Sync: last write wins on `client_updated_at`, tombstones, an `Idempotency-Key` on batches recorded in the `sync_batches` table (a replay returns the stored result) | Brief requirement. Safe to retry offline, and transactional with the writes | default |
 | 10 | AES-256-GCM envelope encryption for journals and practice notes, with a per-user data key wrapped by `MASTER_KEY` | Encrypted at rest, and the key can move to a KMS later | default |
 | 11 | The chatbot answers with Claude `claude-opus-5-5` using native document citations and server-side refusal fallbacks | Citations come from the source passages | default |
 | 12 | Embeddings: Voyage AI behind `EmbeddingProvider`, stored as `vector(1024)` with an HNSW index | Anthropic has no embeddings API. Voyage is multilingual | confirmed |
@@ -23,3 +23,7 @@
 | 17 | Payments go through a gateway interface with Stripe, Razorpay, SSLCommerz and bKash adapters, in sandbox by default | A configurable gateway. Merchant keys are set at deploy | default |
 | 18 | SMS goes through an `SmsSender` interface: console in dev, gateway by env | Dev needs no SMS vendor | default |
 | 19 | One commit per milestone, pushed to GitHub | Reviewable progress | confirmed |
+| 20 | Recurring jobs (scheduled publishing, nudges, re-crawls) are BullMQ job schedulers, not `@nestjs/schedule` with locks | Each job runs exactly once across replicas, and the jobs are visible in Redis | default |
+| 21 | The cache is an in-house `RedisCache` (`get/set/wrap/delPrefix`) on ioredis, not `@nestjs/cache-manager` | Prefix invalidation for content lists, and one Redis client | default |
+| 22 | Local S3 is SeaweedFS (`chrislusf/seaweedfs server -s3`), not MinIO | MinIO images were unavailable from the registries. Production uses any S3-compatible store | default |
+| 23 | Local compose maps Postgres to 5433 and Redis to 6380 | Avoids clashing with a locally installed Postgres or Redis on the default ports | default |

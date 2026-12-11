@@ -16,4 +16,4 @@ COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/package.json ./
 USER node
 EXPOSE 3000
-CMD ["node", "dist/src/main.js"]
+CMD ["node", "dist/main.js"]

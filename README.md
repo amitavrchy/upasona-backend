@@ -6,7 +6,7 @@ This is the NestJS 12 REST API for **Upasona**, a daily Hindu spiritual companio
 
 ## Quick start
 ```bash
-docker compose up -d postgres redis minio minio-init mailpit
+docker compose up -d postgres redis s3 s3-init mailpit
 cp .env.example .env
 pnpm install
 pnpm db:migrate

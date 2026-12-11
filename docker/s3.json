@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "upasona",
+      "credentials": [{ "accessKey": "upasona", "secretKey": "upasona-secret" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
