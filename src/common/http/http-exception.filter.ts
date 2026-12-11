@@ -21,6 +21,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         error: HttpStatus[status] ?? 'Error',
         message,
         ...(typeof body === 'object' && body && 'errorCode' in body ? { errorCode: (body as { errorCode: unknown }).errorCode } : {}),
+        ...(typeof body === 'object' && body && 'details' in body ? { details: (body as { details: unknown }).details } : {}),
       });
     }
     this.logger.error(`Unhandled error on ${req.method} ${req.url}`, exception instanceof Error ? exception.stack : String(exception));

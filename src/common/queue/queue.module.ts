@@ -8,6 +8,7 @@ export const QUEUES = {
   scheduler: 'scheduler',
   privacy: 'privacy',
   ingestion: 'ingestion',
+  reminders: 'reminders',
 } as const;
 
 /** Defaults every job gets: retries with backoff, bounded history in Redis. */

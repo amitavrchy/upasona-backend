@@ -1,0 +1,76 @@
+import { computeStreaks } from '../../common/time/streaks.js';
+import { addDays, dateRange, localDate } from '../../common/time/dates.js';
+import { withoutDefaults } from '../../common/content/admin-crud.factory.js';
+import { z } from 'zod';
+import { validateRows } from './upasona.admin.service.js';
+import { planReminders } from './upasona.reminders.js';
+import { DEFAULT_SLOT_PREFS } from './upasona.schema.js';
+import { alarmAt, dayStatus } from './upasona.service.js';
+
+describe('upasona logic', () => {
+  const entry = { time: '05:30', startsAt: '2026-12-10T23:30:00.000Z' }; // 05:30 Asia/Dhaka
+
+  it('applies the offset and clamps into the window', () => {
+    expect(alarmAt(entry, { offsetMinutes: 0, window: null }).toISOString()).toBe('2026-12-10T23:30:00.000Z');
+    expect(alarmAt(entry, { offsetMinutes: -15, window: null }).toISOString()).toBe('2026-12-10T23:15:00.000Z');
+    expect(alarmAt(entry, { offsetMinutes: -60, window: { start: '05:00', end: '07:00' } }).toISOString()).toBe('2026-12-10T23:00:00.000Z');
+    expect(alarmAt(entry, { offsetMinutes: 0, window: { start: '06:00', end: '07:00' } }).toISOString()).toBe('2026-12-11T00:00:00.000Z');
+  });
+
+  it('colours days green, yellow, red, skipped and pending', () => {
+    expect(dayStatus(2, 0, 2, false)).toBe('green');
+    expect(dayStatus(1, 0, 2, false)).toBe('yellow');
+    expect(dayStatus(0, 0, 2, false)).toBe('red');
+    expect(dayStatus(0, 0, 2, true)).toBe('pending');
+    expect(dayStatus(1, 1, 2, false)).toBe('green');
+    expect(dayStatus(0, 2, 2, false)).toBe('skipped');
+  });
+
+  it('computes current and longest streaks', () => {
+    const today = '2026-12-11';
+    expect(computeStreaks(['2026-12-09', '2026-12-10', '2026-12-11'], today)).toEqual({ current: 3, longest: 3 });
+    // Today not done yet keeps yesterday's streak alive.
+    expect(computeStreaks(['2026-12-09', '2026-12-10'], today).current).toBe(2);
+    expect(computeStreaks(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-08'], today)).toEqual({ current: 0, longest: 4 });
+  });
+
+  it('handles dates in time zones', () => {
+    expect(localDate('Asia/Dhaka', new Date('2026-12-10T19:00:00Z'))).toBe('2026-12-11');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(dateRange('2026-02-27', '2026-03-01')).toEqual(['2026-02-27', '2026-02-28', '2026-03-01']);
+  });
+
+  it('plans pre-reminder, backup alarm and missed nudge, skipping done sessions', () => {
+    const now = Date.parse('2026-12-10T20:00:00Z');
+    const schedule = [
+      { date: '2026-12-11', slot: 'morning' as const, time: '05:30', windowMinutes: 60, startsAtEpoch: Date.parse('2026-12-10T23:30:00Z') / 1000 },
+      { date: '2026-12-11', slot: 'evening' as const, time: '17:30', windowMinutes: 60, startsAtEpoch: Date.parse('2026-12-11T11:30:00Z') / 1000 },
+    ];
+    const settings = { morning: DEFAULT_SLOT_PREFS, evening: DEFAULT_SLOT_PREFS, missedNudge: true };
+    const plan = planReminders({ userId: 'u', settings, schedule, done: new Set(['2026-12-11|evening']), preMinutes: 10, nudgeDelayMinutes: 90 }, now);
+    expect(plan.map((p) => `${p.kind}@${p.fireAt.toISOString()}`).sort()).toEqual([
+      'alarm@2026-12-10T23:30:00.000Z',
+      'missed@2026-12-11T02:00:00.000Z',
+      'pre@2026-12-10T23:20:00.000Z',
+    ]);
+  });
+
+  it('validates a timetable', () => {
+    const issues = validateRows(
+      [
+        { date: '2026-12-11', slot: 'morning', time: '18:00', windowMinutes: 60, sessionId: null },
+        { date: '2026-12-11', slot: 'evening', time: '17:30', windowMinutes: 60, sessionId: 's1' },
+      ],
+      ['2026-12-11', '2026-12-12'],
+      new Map([['s1', 'draft']]),
+      { morning: true, evening: true },
+    );
+    expect(issues.map((i) => i.code).sort()).toEqual(['missing_slot', 'missing_slot', 'order', 'session_unpublished']);
+  });
+
+  it('builds PATCH schemas without defaults', () => {
+    const s = withoutDefaults(z.object({ a: z.string(), t: z.enum(['x', 'y']).default('x') }));
+    expect(s.parse({})).toEqual({});
+    expect(s.parse({ t: 'y' })).toEqual({ t: 'y' });
+  });
+});

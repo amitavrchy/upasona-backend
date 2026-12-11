@@ -6,6 +6,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { regions, sources } from '../../db/core.schema.js';
 import { RedisCache } from '../../common/redis/redis.module.js';
+import { publicCacheKey } from '../../common/content/content.registry.js';
 
 @ApiTags('catalog')
 @Public()
@@ -19,7 +20,7 @@ export class CatalogController {
   /** Regions for schedule/panjika selection. */
   @Get('regions')
   regions() {
-    return this.cache.wrap('catalog:regions', 300, () =>
+    return this.cache.wrap(publicCacheKey('regions', 'list'), 300, () =>
       this.db.select().from(regions).where(eq(regions.active, true)).orderBy(asc(regions.code)),
     );
   }
@@ -27,7 +28,7 @@ export class CatalogController {
   /** Content sources, so clients can show source labels and licenses. */
   @Get('sources')
   sources() {
-    return this.cache.wrap('catalog:sources', 300, () =>
+    return this.cache.wrap(publicCacheKey('sources', 'list'), 300, () =>
       this.db
         .select({
           id: sources.id,

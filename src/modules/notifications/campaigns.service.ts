@@ -61,7 +61,7 @@ export class CampaignsService {
     if (!c.variants.length) throw new BadRequestException('Campaign needs at least one variant');
     const runAt = at && at.getTime() > Date.now() ? at : new Date();
     await this.db.update(notificationCampaigns).set({ status: 'scheduled', scheduledAt: runAt }).where(eq(notificationCampaigns.id, id));
-    await this.queue.add('campaign', { campaignId: id }, { jobId: `campaign:${id}:${runAt.getTime()}`, delay: Math.max(0, runAt.getTime() - Date.now()) });
+    await this.queue.add('campaign', { campaignId: id }, { jobId: `campaign-${id}-${runAt.getTime()}`, delay: Math.max(0, runAt.getTime() - Date.now()) });
     return this.get(id);
   }
 

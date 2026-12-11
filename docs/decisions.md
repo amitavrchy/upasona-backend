@@ -27,3 +27,7 @@
 | 21 | The cache is an in-house `RedisCache` (`get/set/wrap/delPrefix`) on ioredis, not `@nestjs/cache-manager` | Prefix invalidation for content lists, and one Redis client | default |
 | 22 | Local S3 is SeaweedFS (`chrislusf/seaweedfs server -s3`), not MinIO | MinIO images were unavailable from the registries. Production uses any S3-compatible store | default |
 | 23 | Local compose maps Postgres to 5433 and Redis to 6380 | Avoids clashing with a locally installed Postgres or Redis on the default ports | default |
+| 24 | Per-user timed pushes (upasona backup alarm, pre-reminder, missed nudge, and later mantra/study/event reminders) are delayed BullMQ jobs whose id includes the fire time; the handler re-checks state before sending | Exact timing without a per-minute scan; a changed setting turns stale jobs into no-ops | default |
+| 25 | Ashtanga's Pranayama limb is computed from pranayam sessions, not stored twice | One source of truth, so the auto-link can't drift | default |
+| 26 | Strong pranayam types (Kapalbhati, Bhastrika) need a stored acknowledgement before a session is saved (HTTP 428 otherwise) | Brief requires stronger warnings; the server enforces it for every client | default |
+| 27 | Upasona streak counts days with at least one completed session; a separate full-day streak counts green days | Gentle by default, still shows full-practice runs | default |

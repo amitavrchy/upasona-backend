@@ -52,3 +52,13 @@ export async function signUp(ctx: TestContext, overrides: { email?: string; role
     auth: { Authorization: `Bearer ${res.body.accessToken}` },
   };
 }
+
+/** Create content through the admin API and walk it through review to published. Returns its id. */
+export async function publish(ctx: TestContext, admin: { auth: Record<string, string> }, path: string, body: Record<string, unknown>) {
+  const created = await ctx.http().post(path).set(admin.auth).send(body);
+  if (created.status !== 201) throw new Error(`${path} create failed: ${created.status} ${JSON.stringify(created.body)}`);
+  for (const to of ['review', 'approved', 'published']) {
+    await ctx.http().post(`${path}/${created.body.id}/transition`).set(admin.auth).send({ to }).expect(200);
+  }
+  return created.body.id as string;
+}

@@ -30,4 +30,12 @@ export class ContentRegistry {
   all() {
     return [...this.types.values()];
   }
+
+  byTable(table: PgTable) {
+    return this.all().find((r) => r.table === table);
+  }
 }
+
+/** Public read caches use this prefix so any admin change to the module clears them. */
+export const publicCacheKey = (module: AdminModule, ...parts: (string | number | undefined | null)[]) =>
+  `pub:${module}:${parts.map((p) => p ?? '').join(':')}`;

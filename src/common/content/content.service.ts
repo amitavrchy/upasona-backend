@@ -15,6 +15,7 @@ import { isForeignKeyViolation, isUniqueViolation } from '../../db/errors.js';
 import { PermissionsService } from '../../modules/rbac/permissions.service.js';
 import type { AuthUser } from '../../modules/users/user.types.js';
 import { decodeCursor, encodeCursor, type Page } from '../http/pagination.js';
+import { RedisCache } from '../redis/redis.module.js';
 import { ContentRegistry } from './content.registry.js';
 import { requiredAction } from './workflow.js';
 
@@ -44,7 +45,14 @@ export class ContentService {
     @InjectDrizzle() private readonly db: Database,
     private readonly permissions: PermissionsService,
     private readonly registry: ContentRegistry,
+    private readonly cache: RedisCache,
   ) {}
+
+  /** Drop the module's public read caches after any write. */
+  private async changed(table: AnyTable | PgTable) {
+    const reg = this.registry.byTable(table);
+    if (reg) await this.cache.delPrefix(`pub:${reg.module}:`);
+  }
 
   private col(table: AnyTable, name: string): PgColumn | undefined {
     return (getColumns(table) as Record<string, PgColumn>)[name];
@@ -102,6 +110,7 @@ export class ContentService {
     if (this.col(table, 'status')) values.status = 'draft';
     const row = await this.write(() => this.db.insert(table).values(values as any).returning() as unknown as Promise<Row[]>);
     if (this.col(table, 'version')) await this.snapshot(entityType, row, actor, 'created');
+    await this.changed(table);
     return row;
   }
 
@@ -126,6 +135,7 @@ export class ContentService {
     );
     if (!row) throw new NotFoundException();
     if (this.col(table, 'version')) await this.snapshot(entityType, row, actor, 'updated');
+    await this.changed(table);
     return row;
   }
 
@@ -133,6 +143,7 @@ export class ContentService {
     try {
       const rows = await this.db.delete(table).where(eq((table as any).id, id)).returning({ id: (table as any).id });
       if (!rows.length) throw new NotFoundException();
+      await this.changed(table);
     } catch (error) {
       if (isForeignKeyViolation(error)) throw new ConflictException('Still referenced by other records');
       throw error;
@@ -173,6 +184,7 @@ export class ContentService {
       .returning()) as Row[];
     if (!row) throw new ConflictException('Status changed meanwhile, reload and retry');
     await this.snapshot(entityType, row, actor, opts.note ?? `${from} → ${row.status}`);
+    await this.changed(table);
     return row;
   }
 
@@ -227,6 +239,7 @@ export class ContentService {
         .where(and(eq(t.status, 'approved'), lte(t.publishAt, new Date())))
         .returning({ id: t.id });
       count += rows.length;
+      if (rows.length) await this.changed(t);
     }
     return count;
   }

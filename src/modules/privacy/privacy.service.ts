@@ -25,7 +25,7 @@ export class PrivacyService {
 
   async requestExport(userId: string) {
     const [row] = await this.db.insert(dataExports).values({ userId }).returning();
-    await this.queue.add('export', { exportId: row.id }, { jobId: `export:${row.id}` });
+    await this.queue.add('export', { exportId: row.id }, { jobId: `export-${row.id}` });
     return row;
   }
 

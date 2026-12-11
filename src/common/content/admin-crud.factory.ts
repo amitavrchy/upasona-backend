@@ -26,6 +26,23 @@ import { parseCsv, toCsv } from './csv.js';
 
 export const uuidParam = z.uuid();
 
+/**
+ * A PATCH schema: every field optional and without its default. (In Zod 4 `.partial()`
+ * still fills defaults, which would silently reset omitted fields on update.)
+ */
+export function withoutDefaults<T extends ZodType>(schema: T): T {
+  if (!(schema instanceof z.ZodObject)) return schema;
+  const shape = Object.fromEntries(
+    Object.entries(schema.shape as Record<string, ZodType>).map(([key, field]) => {
+      let inner: ZodType = field;
+      if (inner instanceof z.ZodOptional) inner = inner.unwrap() as ZodType;
+      if (inner instanceof z.ZodDefault) inner = inner.removeDefault() as ZodType;
+      return [key, inner.optional()];
+    }),
+  );
+  return z.object(shape) as unknown as T;
+}
+
 export interface AdminCrudOptions<C extends ZodType, U extends ZodType, F extends z.ZodObject = z.ZodObject> {
   /** Route under /admin, e.g. 'upasona/benefit-cards'. */
   path: string;
@@ -79,6 +96,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     .extend(opts.filters?.shape ?? {});
   const exportSchema = z.object({ format: z.enum(['json', 'csv']).default('json') }).extend(opts.filters?.shape ?? {});
   const module = opts.module;
+  const updateSchema = withoutDefaults(opts.update);
   const prepare = async (data: unknown) => (opts.beforeWrite ? opts.beforeWrite(data as Record<string, unknown>) : (data as Record<string, unknown>));
 
   @ApiTags(`admin:${module}`)
@@ -169,7 +187,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @AdminAccess(module, 'write')
     async update(
       @Param('id', { schema: uuidParam }) id: string,
-      @Body({ schema: opts.update }) body: z.infer<U>,
+      @Body({ schema: updateSchema }) body: z.infer<U>,
       @CurrentUser() user: AuthUser,
     ) {
       return this.content.update(opts.table as never, opts.entityType, module, id, await prepare(body), user);
