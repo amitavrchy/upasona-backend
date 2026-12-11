@@ -44,6 +44,7 @@
     "@nestjs/swagger": "^12.1.3",
     "@nestjs/terminus": "^12.2.1",
     "@nestjs/throttler": "^6.8.0",
+    "@pdf-lib/fontkit": "^1.1.1",
     "archiver": "^8.0.0",
     "bullmq": "^6.7.13",
     "csv-parse": "^7.0.3",
@@ -52,9 +53,11 @@
     "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "unpdf": "^3.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

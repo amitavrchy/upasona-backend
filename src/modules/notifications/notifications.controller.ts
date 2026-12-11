@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { Can } from '@nestjs/authorization';
 import { CurrentUser } from '@nestjs/authentication';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ export class NotificationsController {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly notifications: NotificationsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** Register or refresh this device's FCM token. A token moves to the signed-in user. */
@@ -59,6 +61,8 @@ export class NotificationsController {
       .set({ ...body, categories: { ...current.categories, ...body.categories }, updatedAt: new Date() })
       .where(eq(notificationPrefs.userId, user.id))
       .returning();
+    // Features with user-timed pushes (daily mantra) re-plan on this.
+    this.events.emit('notification-prefs.updated', { userId: user.id });
     return row;
   }
 

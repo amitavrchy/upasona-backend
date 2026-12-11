@@ -16,6 +16,8 @@ export const envSchema = z.object({
   APP_NAME: z.string().default('Upasona'),
   PUBLIC_API_URL: z.url().default('http://localhost:3000'),
   CORS_ORIGINS: csv,
+  /** The client web app, for links in certificates, receipts and emails. */
+  PUBLIC_WEB_URL: z.url().default('http://localhost:3002'),
 
   DATABASE_URL: z.string().min(1),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(20),

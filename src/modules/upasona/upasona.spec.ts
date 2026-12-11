@@ -74,3 +74,12 @@ describe('upasona logic', () => {
     expect(s.parse({ t: 'y' })).toEqual({ t: 'y' });
   });
 });
+
+describe('PATCH schema refinements', () => {
+  it('keeps object-level checks', async () => {
+    const { rejectOutOfScope } = await import('../../common/scope/out-of-scope.js');
+    const s = withoutDefaults(z.object({ title: z.string(), n: z.number().default(1) }).partial().superRefine(rejectOutOfScope(['title'])));
+    expect(s.safeParse({ title: 'Vishnu Purana' }).success).toBe(false);
+    expect(s.safeParse({ title: 'Bhagavad Gita' }).data).toEqual({ title: 'Bhagavad Gita' });
+  });
+});

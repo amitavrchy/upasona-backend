@@ -31,3 +31,9 @@
 | 25 | Ashtanga's Pranayama limb is computed from pranayam sessions, not stored twice | One source of truth, so the auto-link can't drift | default |
 | 26 | Strong pranayam types (Kapalbhati, Bhastrika) need a stored acknowledgement before a session is saved (HTTP 428 otherwise) | Brief requires stronger warnings; the server enforces it for every client | default |
 | 27 | Upasona streak counts days with at least one completed session; a separate full-day streak counts green days | Gentle by default, still shows full-practice runs | default |
+| 28 | Out-of-scope guard: library categories/books and quiz categories reject titles naming Puran, Puja vidhi, Vrata katha, Rashifal/Jyotish/Kundali, Japa, Shraddha/Tarpan/Antyeshti (multi-script term list) | The brief excludes these; the server refuses them for every client | default |
+| 29 | XP, badges and leaderboards only take `sanskrit` or `quiz` sources (enum); boards are Redis sorted sets (all-time + ISO week) rebuilt nightly from `xp_events` | Never rank upasona or yoga; Redis can be flushed safely | default |
+| 30 | Daily content resolves in order: explicit assignment, then an item pinned to the date, then the least-recently-used pool item (auto-fill) | Admins schedule ahead; the app never shows an empty day | default |
+| 31 | A reading plan with fewer verses than days shrinks to its content length | No empty plan days | default |
+| 32 | Sanskrit certificates are generated server-side with pdf-lib and bundled Noto fonts (OFL, `assets/fonts`), verifiable by code | Bengali/Devanagari names render correctly; no external service | default |
+| 33 | Flashcard scheduling is SM-2 on the server, synced to clients as the `sanskrit_srs` domain | Same schedule on every device | default |

@@ -40,7 +40,10 @@ export function withoutDefaults<T extends ZodType>(schema: T): T {
       return [key, inner.optional()];
     }),
   );
-  return z.object(shape) as unknown as T;
+  const rebuilt = z.object(shape);
+  // Keep object-level refinements (e.g. the out-of-scope guard).
+  const checks = (schema.def as { checks?: unknown[] }).checks ?? [];
+  return (checks.length ? rebuilt.check(...(checks as never[])) : rebuilt) as unknown as T;
 }
 
 export interface AdminCrudOptions<C extends ZodType, U extends ZodType, F extends z.ZodObject = z.ZodObject> {

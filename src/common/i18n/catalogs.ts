@@ -3,6 +3,8 @@ import type { I18nCatalogs } from '@nestjs/i18n';
 /** Server-generated messages (OTP, emails, system notifications). Content strings live in the DB as LocalizedText. */
 export const catalogs: I18nCatalogs = {
   bn: {
+    scripture: { reminderTitle: 'আজকের পাঠ', reminderBody: '{plan}: দিন {day}-এর পাঠ অপেক্ষা করছে।' },
+    mantra: { title: 'আজকের মন্ত্র' },
     otp: {
       sms: 'আপনার উপাসনা যাচাইকরণ কোড: {code}। {minutes} মিনিটের মধ্যে ব্যবহার করুন।',
       emailSubject: 'উপাসনা যাচাইকরণ কোড',
@@ -22,6 +24,8 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', invalidOtp: 'কোডটি সঠিক নয় বা মেয়াদ শেষ।' },
   },
   en: {
+    scripture: { reminderTitle: "Today's reading", reminderBody: '{plan}: day {day} is ready for you.' },
+    mantra: { title: "Today's mantra" },
     otp: {
       sms: 'Your Upasona verification code: {code}. Use it within {minutes} minutes.',
       emailSubject: 'Your Upasona verification code',
@@ -41,6 +45,8 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'Too many attempts. Please try again later.', invalidOtp: 'The code is incorrect or has expired.' },
   },
   hi: {
+    scripture: { reminderTitle: 'आज का पाठ', reminderBody: '{plan}: दिन {day} का पाठ तैयार है।' },
+    mantra: { title: 'आज का मंत्र' },
     otp: {
       sms: 'आपका उपासना सत्यापन कोड: {code}। {minutes} मिनट में उपयोग करें।',
       emailSubject: 'उपासना सत्यापन कोड',
@@ -60,6 +66,8 @@ export const catalogs: I18nCatalogs = {
     errors: { tooManyOtp: 'बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।', invalidOtp: 'कोड गलत है या समाप्त हो गया है।' },
   },
   sa: {
+    scripture: { reminderTitle: 'अद्यतनः पाठः', reminderBody: '{plan}: दिनम् {day}' },
+    mantra: { title: 'अद्यतनः मन्त्रः' },
     upasona: { morningTitle: 'प्रातःसन्ध्योपासनम्', eveningTitle: 'सायंसन्ध्योपासनम्' },
   },
 };

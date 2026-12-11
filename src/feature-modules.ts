@@ -1,6 +1,22 @@
 import { AshtangaModule } from './modules/ashtanga/ashtanga.module.js';
+import { DailyModule } from './modules/daily/daily.module.js';
+import { GamificationModule } from './modules/gamification/gamification.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 import { PranayamModule } from './modules/pranayam/pranayam.module.js';
+import { QuizModule } from './modules/quiz/quiz.module.js';
+import { SanskritModule } from './modules/sanskrit/sanskrit.module.js';
+import { ScriptureModule } from './modules/scripture/scripture.module.js';
 import { UpasonaModule } from './modules/upasona/upasona.module.js';
 
 /** Product feature modules (each owns its schema, admin CRUD, public API, sync and privacy hooks). */
-export const FEATURE_MODULES = [UpasonaModule, PranayamModule, AshtangaModule];
+export const FEATURE_MODULES = [
+  GamificationModule,
+  UpasonaModule,
+  PranayamModule,
+  AshtangaModule,
+  ScriptureModule,
+  DailyModule,
+  LibraryModule,
+  SanskritModule,
+  QuizModule,
+];
