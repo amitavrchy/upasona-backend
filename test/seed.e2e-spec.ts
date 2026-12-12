@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createTestApp, type TestContext } from './helpers.js';
 
-/** Runs `pnpm db:seed` against the test database (uploads off: no bucket). */
+/** Runs `pnpm db:seed` (via node + tsx cli so it also works on Windows) against the test database (uploads off: no bucket). */
 const runSeed = () =>
-  execFileSync('node_modules/.bin/tsx', ['src/db/seed/seed.ts'], { env: { ...process.env, S3_BUCKET: '' }, encoding: 'utf8', timeout: 120_000 });
+  execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'src/db/seed/seed.ts'], { env: { ...process.env, S3_BUCKET: '' }, encoding: 'utf8', timeout: 120_000 });
 
 describe('Seed script (e2e)', () => {
   let ctx: TestContext;
