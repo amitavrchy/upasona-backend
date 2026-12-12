@@ -10,7 +10,7 @@ import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { addDays, localDate } from '../../common/time/dates.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { DEFAULT_SLOT_PREFS, upasonaLogs, upasonaUserSettings, type SlotPrefs, type UpasonaSlot } from './upasona.schema.js';
+import { DEFAULT_SLOT_PREFS, weekdayOf, upasonaLogs, upasonaUserSettings, type SlotPrefs, type UpasonaSlot } from './upasona.schema.js';
 import { alarmAt, UpasonaService, type Region } from './upasona.service.js';
 
 type Kind = 'pre' | 'alarm' | 'missed';
@@ -33,6 +33,7 @@ export function planReminders(input: PlanInput, now = Date.now()): { kind: Kind;
   for (const s of input.schedule) {
     const prefs = input.settings[s.slot];
     if (!prefs.enabled || input.done.has(`${s.date}|${s.slot}`)) continue;
+    if (prefs.days && !prefs.days.includes(weekdayOf(s.date))) continue;
     const entry = { time: s.time, startsAt: new Date(s.startsAtEpoch * 1000).toISOString() };
     const alarm = alarmAt(entry, prefs).getTime();
     const candidates: [Kind, number][] = [['alarm', alarm]];

@@ -4,7 +4,7 @@ import { withoutDefaults } from '../../common/content/admin-crud.factory.js';
 import { z } from 'zod';
 import { validateRows } from './upasona.admin.service.js';
 import { planReminders } from './upasona.reminders.js';
-import { DEFAULT_SLOT_PREFS } from './upasona.schema.js';
+import { DEFAULT_SLOT_PREFS, weekdayOf } from './upasona.schema.js';
 import { alarmAt, dayStatus } from './upasona.service.js';
 
 describe('upasona logic', () => {
@@ -53,6 +53,18 @@ describe('upasona logic', () => {
       'missed@2026-12-11T02:00:00.000Z',
       'pre@2026-12-10T23:20:00.000Z',
     ]);
+  });
+
+  it('rings only on the chosen weekdays', () => {
+    const now = Date.parse('2026-12-10T20:00:00Z');
+    // 2026-12-11 is a Friday (5).
+    expect(weekdayOf('2026-12-11')).toBe(5);
+    const schedule = [{ date: '2026-12-11', slot: 'morning' as const, time: '05:30', windowMinutes: 60, startsAtEpoch: Date.parse('2026-12-10T23:30:00Z') / 1000 }];
+    const plan = (days: number[]) =>
+      planReminders({ userId: 'u', settings: { morning: { ...DEFAULT_SLOT_PREFS, days }, evening: DEFAULT_SLOT_PREFS, missedNudge: true }, schedule, done: new Set(), preMinutes: 10, nudgeDelayMinutes: 90 }, now);
+    expect(plan([5])).toHaveLength(3);
+    expect(plan([0, 6])).toEqual([]);
+    expect(plan([])).toEqual([]);
   });
 
   it('validates a timetable', () => {

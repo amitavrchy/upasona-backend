@@ -116,9 +116,15 @@ export type SlotPrefs = {
   window: { start: string; end: string } | null;
   sound: UpasonaSound;
   preReminder: boolean;
+  /** Weekdays the alarm rings on, 0 = Sunday … 6 = Saturday (of the schedule's local date). */
+  days: number[];
 };
 
-export const DEFAULT_SLOT_PREFS: SlotPrefs = { enabled: true, offsetMinutes: 0, window: null, sound: 'conch', preReminder: true };
+export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+export const DEFAULT_SLOT_PREFS: SlotPrefs = { enabled: true, offsetMinutes: 0, window: null, sound: 'conch', preReminder: true, days: ALL_WEEKDAYS };
+
+/** Weekday (0 = Sunday) of a YYYY-MM-DD calendar date. */
+export const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 /** The user's controls for alarms: per-slot enable, offset, window, sound and snooze. */
 export const upasonaUserSettings = table('upasona_user_settings', {

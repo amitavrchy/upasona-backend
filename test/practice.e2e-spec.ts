@@ -138,6 +138,17 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
       const res = await ctx.http().put('/upasona/settings').set(user.auth).send({ morning: { offsetMinutes: -10, sound: 'bell' }, snoozeMinutes: 10 }).expect(200);
       expect(res.body.morning).toMatchObject({ enabled: true, offsetMinutes: -10, sound: 'bell' });
       expect(res.body.snoozeMinutes).toBe(10);
+      expect(res.body.evening.days).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    });
+
+    it('stores the weekdays each alarm rings on (synced)', async () => {
+      await ctx.http().put('/upasona/settings').set(user.auth).send({ evening: { days: [7] } }).expect(400);
+      const res = await ctx.http().put('/upasona/settings').set(user.auth).send({ evening: { days: [5, 1, 3, 5] } }).expect(200);
+      expect(res.body.evening).toMatchObject({ days: [1, 3, 5], enabled: true });
+      expect(res.body.morning).toMatchObject({ offsetMinutes: -10, days: [0, 1, 2, 3, 4, 5, 6] });
+      const pulled = await ctx.http().get('/sync?domains=upasona_settings').set(user.auth).expect(200);
+      expect(pulled.body.changes.upasona_settings.upserts[0].evening.days).toEqual([1, 3, 5]);
+      await ctx.http().put('/upasona/settings').set(user.auth).send({ evening: { days: [0, 1, 2, 3, 4, 5, 6] } }).expect(200);
     });
 
     it('sends no backup push for a session already done', async () => {

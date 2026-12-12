@@ -117,6 +117,11 @@ const slotPrefs = z.object({
   window: z.object({ start: hhmm, end: hhmm }).nullable(),
   sound: z.enum(UPASONA_SOUNDS),
   preReminder: z.boolean(),
+  /** Weekdays the alarm rings on (0 = Sunday … 6 = Saturday); an empty list silences the slot. */
+  days: z
+    .array(z.number().int().min(0).max(6))
+    .max(7)
+    .transform((d) => [...new Set(d)].sort((a, b) => a - b)),
 });
 
 export const userSettingsSchema = z.object({
