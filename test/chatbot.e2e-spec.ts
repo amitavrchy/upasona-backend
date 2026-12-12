@@ -177,6 +177,17 @@ describe('Chatbot RAG (e2e)', () => {
       expect(shaiva.body.answer).toBe('অনুমোদিত উৎসগুলিতে এ বিষয়ে কিছু খুঁজে পাইনি।');
     });
 
+    it('answers server messages in Hindi: Accept-Language hi, ?lang= over the header, then the saved locale', async () => {
+      const hiText = 'स्वीकृत स्रोतों में यह जानकारी नहीं मिली।';
+      const q = { question: 'How do I repair a leaking kitchen tap at home?' };
+      expect((await ask(q).set('Accept-Language', 'hi-IN,hi;q=0.9').expect(200)).body.answer).toBe(hiText);
+      const viaQuery = await ctx.http().post('/chat/ask?lang=hi').set(user.auth).set('Accept-Language', 'en').send({ stream: false, ...q }).expect(200);
+      expect(viaQuery.body.answer).toBe(hiText);
+      const hindiUser = await signUp(ctx);
+      expect((await ctx.http().patch('/me').set(hindiUser.auth).send({ locale: 'hi' }).expect(200)).body.locale).toBe('hi');
+      expect((await ask(q, hindiUser).expect(200)).body.answer).toBe(hiText);
+    });
+
     it('never shows an uncited answer, and discards a refused one', async () => {
       const nocite = await ask({ question: '[nocite] What does Krishna tell Arjuna about the fruits of action?' }).set('Accept-Language', 'en').expect(200);
       expect(nocite.body).toMatchObject({ status: 'not_found', answer: "I couldn't find this in the approved sources." });
