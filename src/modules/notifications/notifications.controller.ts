@@ -126,3 +126,25 @@ export class CampaignActionsController {
     return this.campaigns.stats(id);
   }
 }
+
+const logQuery = z.object({
+  campaignId: z.uuid().optional(),
+  status: z.enum(['sent', 'failed', 'skipped', 'logged']).optional(),
+  category: z.string().max(40).optional(),
+  userId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(200).optional(),
+});
+
+@ApiTags('admin:notifications')
+@Controller('admin/notifications/log')
+export class NotificationLogController {
+  constructor(private readonly campaigns: CampaignsService) {}
+
+  /** Delivery log across campaigns and system notifications (newest first, cursor paginated). */
+  @Get()
+  @AdminAccess('notifications', 'read')
+  list(@Query({ schema: logQuery }) q: z.infer<typeof logQuery>) {
+    return this.campaigns.deliveries(q);
+  }
+}

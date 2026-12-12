@@ -5,7 +5,7 @@ import { QUEUES } from '../../common/queue/queue.module.js';
 import { notificationCampaigns } from '../../db/core.schema.js';
 import { CampaignsService } from './campaigns.service.js';
 import { FcmSender } from './fcm.sender.js';
-import { CampaignActionsController, NotificationsController } from './notifications.controller.js';
+import { CampaignActionsController, NotificationLogController, NotificationsController } from './notifications.controller.js';
 import { NotificationsProcessor } from './notifications.processor.js';
 import { NotificationsService } from './notifications.service.js';
 import { campaignSchema } from './notifications.schemas.js';
@@ -25,7 +25,7 @@ const CampaignsAdmin = createAdminCrudController({
 @Global()
 @Module({
   imports: [BullModule.registerQueue({ name: QUEUES.notifications })],
-  controllers: [NotificationsController, CampaignActionsController, CampaignsAdmin],
+  controllers: [NotificationsController, CampaignActionsController, NotificationLogController, CampaignsAdmin],
   providers: [FcmSender, NotificationsService, CampaignsService, NotificationsProcessor],
   exports: [NotificationsService, BullModule],
 })

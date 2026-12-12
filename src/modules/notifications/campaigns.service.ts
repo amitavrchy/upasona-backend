@@ -3,11 +3,13 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { and, asc, eq, gt, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { decodeCursor, encodeCursor } from '../../common/http/pagination.js';
 import type { Database } from '../../db/database.js';
 import {
   devices,
   notificationCampaigns,
+  notificationLog,
   users,
   type CampaignSegment,
   type CampaignVariant,
@@ -37,16 +39,17 @@ export class CampaignsService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  // Drizzle renders a JS array inside sql`` as a parenthesised list ($1, $2), so these use `in`, not `= any(...)`.
   segmentWhere(segment: CampaignSegment): SQL | undefined {
     const parts: (SQL | undefined)[] = [eq(users.disabled, false)];
     if (segment.regionIds?.length) parts.push(inArray(users.regionId, segment.regionIds));
     if (segment.locales?.length) parts.push(inArray(users.locale, segment.locales as Locale[]));
-    if (segment.traditions?.length) parts.push(sql`${users.tradition}::text = any(${segment.traditions})`);
-    if (segment.roles?.length) parts.push(sql`${users.role}::text = any(${segment.roles})`);
+    if (segment.traditions?.length) parts.push(sql`${users.tradition}::text in ${segment.traditions}`);
+    if (segment.roles?.length) parts.push(sql`${users.role}::text in ${segment.roles}`);
     if (segment.activeWithinDays) parts.push(gte(users.lastActiveAt, sql`now() - make_interval(days => ${segment.activeWithinDays})`));
     if (segment.inactiveForDays) parts.push(lt(users.lastActiveAt, sql`now() - make_interval(days => ${segment.inactiveForDays})`));
     if (segment.platforms?.length) {
-      parts.push(sql`exists (select 1 from ${devices} d where d.user_id = ${ref(users.id)} and d.platform = any(${segment.platforms}))`);
+      parts.push(sql`exists (select 1 from ${devices} d where d.user_id = ${ref(users.id)} and d.platform::text in ${segment.platforms})`);
     }
     return and(...parts);
   }
@@ -123,6 +126,49 @@ export class CampaignsService {
   }
 
   /** Live stats including opens, read from the delivery log. */
+  /**
+   * Delivery log: one row per notification attempt (push, inbox), newest first. Filter by campaign,
+   * status, category or user. Shows the recipient's email/phone so staff can answer support requests.
+   */
+  async deliveries(q: { campaignId?: string; status?: 'sent' | 'failed' | 'skipped' | 'logged'; category?: string; userId?: string; limit: number; cursor?: string }) {
+    const cursor = decodeCursor(q.cursor);
+    const rows = await this.db
+      .select({
+        id: notificationLog.id,
+        createdAt: notificationLog.createdAt,
+        campaignId: notificationLog.campaignId,
+        campaignName: notificationCampaigns.name,
+        category: notificationLog.category,
+        variant: notificationLog.variant,
+        status: notificationLog.status,
+        reason: notificationLog.reason,
+        title: notificationLog.title,
+        openedAt: notificationLog.openedAt,
+        userId: notificationLog.userId,
+        userEmail: users.email,
+        userPhone: users.phone,
+      })
+      .from(notificationLog)
+      .leftJoin(users, eq(users.id, notificationLog.userId))
+      .leftJoin(notificationCampaigns, eq(notificationCampaigns.id, notificationLog.campaignId))
+      .where(
+        and(
+          q.campaignId ? eq(notificationLog.campaignId, q.campaignId) : undefined,
+          q.status ? eq(notificationLog.status, q.status) : undefined,
+          q.category ? eq(notificationLog.category, q.category) : undefined,
+          q.userId ? eq(notificationLog.userId, q.userId) : undefined,
+          cursor
+            ? or(lt(notificationLog.createdAt, new Date(String(cursor[0]))), and(eq(notificationLog.createdAt, new Date(String(cursor[0]))), lt(notificationLog.id, String(cursor[1]))))
+            : undefined,
+        ),
+      )
+      .orderBy(desc(notificationLog.createdAt), desc(notificationLog.id))
+      .limit(q.limit + 1);
+    const items = rows.slice(0, q.limit);
+    const last = items[items.length - 1];
+    return { items, nextCursor: rows.length > q.limit && last ? encodeCursor([last.createdAt, last.id]) : null };
+  }
+
   async stats(id: string) {
     const rows = await this.db.execute<{ variant: string; status: string; n: number; opened: number }>(sql`
       select variant, status, count(*)::int as n, count(opened_at)::int as opened
