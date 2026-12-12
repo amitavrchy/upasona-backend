@@ -21,6 +21,7 @@ import { badges } from '../../modules/gamification/gamification.schema.js';
 import { festivalDates, festivals } from '../../modules/panjika/panjika.schema.js';
 import { audioAlbums, audioTracks } from '../../modules/audio/audio.schema.js';
 import { babyNames } from '../../modules/names/names.schema.js';
+import { videos } from '../../modules/videos/videos.schema.js';
 import { suggestFromName } from '../../modules/names/names.logic.js';
 import { kidsStories } from '../../modules/kids/kids.schema.js';
 import { temples } from '../../modules/temples/temples.schema.js';
@@ -272,6 +273,12 @@ for (const [i, t] of D.AUDIO_TRACKS.entries()) {
   await upload(audioKey, () => toneWav(t.frequency), 'audio/wav');
   await ensure('audio_tracks', audioTracks, eq(audioTracks.slug, t.slug), { slug: t.slug, albumId, title: t.title, artist: 'Upasona', audioKey, durationSeconds: 4, lyrics: t.lyrics, trackNumber: i + 1, tags: ['mantra'], ...scripture });
 }
+
+// ---------- Video library: two demo videos (a CC0 nature clip from MDN's examples) until real talks are added.
+const demoClip = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower';
+const videoDemo = published(demoSource, 'CC0-1.0', 'Demo clip: MDN interactive examples (CC0)');
+await ensure('videos', videos, eq(videos.slug, 'demo-quiet-morning'), { slug: 'demo-quiet-morning', title: D.L('শান্ত সকাল (ডেমো)', 'A quiet morning (demo)', 'शांत सुबह (डेमो)'), description: D.L('ধ্যানের আগে কয়েক মুহূর্ত স্থির হয়ে বসুন।', 'Sit still for a few moments before meditation.', 'ध्यान से पहले कुछ क्षण स्थिर बैठें।'), category: 'guided_practice', provider: 'url', externalUrl: `${demoClip}.mp4`, durationSeconds: 5, tags: ['demo', 'meditation'], sortOrder: 0, ...videoDemo });
+await ensure('videos', videos, eq(videos.slug, 'demo-nature-pause'), { slug: 'demo-nature-pause', title: D.L('প্রকৃতির বিরতি (ডেমো)', 'A pause with nature (demo)', 'प्रकृति के साथ विराम (डेमो)'), description: D.L('শ্বাসের অনুশীলনের সঙ্গে দেখার জন্য একটি ছোট ক্লিপ।', 'A short clip to watch with a breathing practice.', 'श्वास अभ्यास के साथ देखने के लिए एक छोटी क्लिप।'), category: 'pranayam', provider: 'url', externalUrl: `${demoClip}.webm`, durationSeconds: 5, tags: ['demo'], sortOrder: 1, ...videoDemo });
 
 // ---------- 3.11 Names (nakshatra/rashi filled from the first syllable) and 3.13 kids stories.
 for (const [i, n] of D.NAMES.entries())

@@ -48,6 +48,7 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Donations (3.14) | `/donations/campaigns`, `/donations/gateways`, `POST /donations`, status, receipt PDF, Razorpay verify, `/me/donations`; gateway webhooks `/donations/webhooks/{gateway}` and returns `/donations/return/{gateway}/{id}` | campaigns, donations, report (JSON or CSV), refund, reconcile |
 | Events (3.14) | `/events`, `/events/{id}/ics`, `PUT\|DELETE /events/{id}/rsvp`, `/me/events` | events, cancel, attendees |
 | Forum (3.14) | `/forum/categories`, posts, answers, accept, vote, report | moderation queue, reports, moderate, pin/lock, bans, categories, moderation terms |
+| Videos | `/videos` (category, tradition, tag, language, `q` search, cursor), `/videos/categories`, `/videos/{id}` (stream, embed, download URLs, related), `/me/videos/favorites` (synced as `video_favorites`) | `/admin/videos` (upload or YouTube/Vimeo/HTTPS URL, workflow) |
 | Analytics | `POST /analytics/events` (stored only with consent) | `/admin/dashboard/overview`, `engagement`, `funnels`, `popular`, `history` |
 | Health | `/health` (liveness), `/ready` (database and Redis) | n/a |
 

@@ -3,7 +3,7 @@ import { ADMIN_ACTIONS, ADMIN_MODULES, type AdminAction, type AdminModule, type 
 const CONTENT: AdminModule[] = [
   'upasona', 'pranayam', 'ashtanga', 'scripture', 'daily_content', 'library', 'panjika', 'audio', 'sanskrit',
   'quiz', 'names', 'kids', 'temples', 'events', 'pandits', 'donations', 'media', 'sources', 'regions',
-  'translations', 'chatbot',
+  'translations', 'chatbot', 'videos',
 ];
 
 export type PermissionMatrix = Partial<Record<UserRole, Partial<Record<AdminModule, AdminAction[]>>>>;

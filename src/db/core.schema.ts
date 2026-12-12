@@ -144,6 +144,7 @@ export const ADMIN_MODULES = [
   'donations',
   'events',
   'forum',
+  'videos',
   'settings',
 ] as const;
 export type AdminModule = (typeof ADMIN_MODULES)[number];
