@@ -89,6 +89,13 @@ export class DashboardController {
     return this.analytics.popular(q.days, q.limit);
   }
 
+  /** Items per content type, with counts per workflow status (draft, review, approved, published, archived). */
+  @Get('content')
+  @AdminAccess('dashboard', 'read')
+  content() {
+    return this.analytics.contentCounts();
+  }
+
   @Get('history')
   @AdminAccess('dashboard', 'read')
   history(@Query({ schema: z.object({ from: isoDate, to: isoDate }) }) q: { from: string; to: string }) {

@@ -2,12 +2,13 @@ import { createHmac } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableName, gte, lt, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
 import type { Env } from '../../config/env.js';
 import { REDIS } from '../../common/redis/redis.module.js';
+import { ContentRegistry } from '../../common/content/content.registry.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { addDays } from '../../common/time/dates.js';
 import { UpasonaAdminService } from '../upasona/upasona.admin.service.js';
@@ -49,11 +50,35 @@ export class AnalyticsService implements OnModuleInit {
     private readonly config: ConfigService<Env, true>,
     private readonly scheduler: SchedulerService,
     private readonly upasona: UpasonaAdminService,
+    private readonly registry: ContentRegistry,
   ) {}
 
   onModuleInit() {
     this.scheduler.register({ name: 'analytics.rollup', pattern: '20 0 * * *', handler: () => this.rollup(addDays(today(), -1)) });
     this.scheduler.register({ name: 'analytics.retention', pattern: '40 3 * * *', handler: () => this.purge() });
+  }
+
+  /**
+   * Content inventory for the dashboard: per registered content type, how many items exist and
+   * (for workflow types) how many are in each status. One UNION query over the registered tables.
+   */
+  async contentCounts() {
+    const types = this.registry.all();
+    if (!types.length) return [];
+    const parts = types.map((t) => {
+      const name = getTableName(t.table);
+      return t.workflow
+        ? sql.raw(`select '${t.entityType}' as type, status::text as status, count(*)::int as n from "${name}" group by status`)
+        : sql.raw(`select '${t.entityType}' as type, null as status, count(*)::int as n from "${name}"`);
+    });
+    const { rows } = await this.db.execute<{ type: string; status: string | null; n: number }>(sql.join(parts, sql.raw(' union all ')));
+    return types
+      .map((t) => {
+        const mine = rows.filter((r) => r.type === t.entityType);
+        const byStatus = Object.fromEntries(mine.filter((r) => r.status).map((r) => [r.status!, r.n]));
+        return { entityType: t.entityType, module: t.module, path: t.path ?? null, workflow: t.workflow, total: mine.reduce((s, r) => s + r.n, 0), byStatus };
+      })
+      .sort((a, b) => a.module.localeCompare(b.module) || a.entityType.localeCompare(b.entityType));
   }
 
   // ---------- collection ----------

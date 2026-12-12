@@ -46986,6 +46986,25 @@
         ]
       }
     },
+    "/admin/dashboard/content": {
+      "get": {
+        "operationId": "DashboardController_content",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin:dashboard"
+        ]
+      }
+    },
     "/admin/dashboard/history": {
       "get": {
         "operationId": "DashboardController_history",

@@ -467,6 +467,13 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
       expect(Object.keys(popular.body)).toEqual(['days', 'audio', 'books', 'plans', 'quizzes', 'lessons', 'stories', 'names']);
       await ctx.http().get('/admin/dashboard/overview').set(user.auth).expect(403);
 
+      const content = await ctx.http().get('/admin/dashboard/content').set(moderator.auth).expect(200);
+      const byType = new Map(content.body.map((c: { entityType: string }) => [c.entityType, c]));
+      expect(byType.get('donation_campaign')).toMatchObject({ module: 'donations', workflow: true, total: 1, byStatus: { published: 1 } });
+      expect(byType.get('video')).toMatchObject({ total: 0, byStatus: {} });
+      expect(content.body.length).toBeGreaterThan(40);
+      await ctx.http().get('/admin/dashboard/content').set(user.auth).expect(403);
+
       const day = new Date().toISOString().slice(0, 10);
       const rolled = await ctx.app.get(AnalyticsService).rollup(day);
       expect(rolled.dau).toBe(overview.body.dau);
