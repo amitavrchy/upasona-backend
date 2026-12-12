@@ -61,6 +61,18 @@ describe('Scripture, daily content, library, Sanskrit, quiz (e2e)', () => {
       expect(found.body[0].number).toBe(48);
     });
 
+    it('serves a whole text for offline reading', async () => {
+      const off = await ctx.http().get('/scripture/texts/gita/offline').expect(200);
+      expect(off.body.verseCount).toBe(3);
+      expect(off.body.chapters.map((c: { number: number; verses: unknown[] }) => [c.number, c.verses.length])).toEqual([
+        [2, 2],
+        [3, 1],
+      ]);
+      expect(off.body.chapters[0].verses[0].commentaries[0]).toMatchObject({ author: 'Shankara' });
+      expect(Date.parse(off.body.updatedAt)).toBeGreaterThan(0);
+      await ctx.http().get('/scripture/texts/nope/offline').expect(404);
+    });
+
     it('builds a plan and follows it with pause, resume and catch-up', async () => {
       planId = (await ctx.http().post('/admin/scripture/plans').set(admin.auth).send({ slug: 'gita-30', textId, title: { bn: '৩০ দিনে গীতা' }, days: 30, ...meta() }).expect(201)).body.id;
       const gen = await ctx.http().post(`/admin/scripture/plans/${planId}/generate`).set(admin.auth).send({}).expect(200);
@@ -153,6 +165,10 @@ describe('Scripture, daily content, library, Sanskrit, quiz (e2e)', () => {
       const detail = await ctx.http().get(`/library/books/${bookId}`).expect(200);
       expect(detail.body).toMatchObject({ pageCount: 2, license: 'CC BY 4.0' });
       expect(detail.body.downloadUrl).toBeTruthy();
+      const manifest = await ctx.http().post('/library/offline-manifest').send({ bookIds: [bookId, '00000000-0000-4000-8000-000000000000'] }).expect(200);
+      expect(manifest.body).toEqual([expect.objectContaining({ id: bookId, slug: 'upanishad-intro', version: expect.any(Number), downloadUrl: expect.any(String) })]);
+      expect(manifest.body[0]).not.toHaveProperty('pdfKey');
+      await ctx.http().post('/library/offline-manifest').send({ bookIds: ['bad'] }).expect(400);
       const found = await ctx.http().get(`/library/books/${bookId}/search?q=brahman`).expect(200);
       expect(found.body.results).toEqual([expect.objectContaining({ page: 2 })]);
 

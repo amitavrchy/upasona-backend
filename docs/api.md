@@ -33,10 +33,10 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Upasona (3.1) | `/upasona/today`, `/upasona/schedule`, `/upasona/my-schedule`, `/upasona/logs`, `/upasona/skip`, `/upasona/history`, `/upasona/stats`, `/upasona/summary`, `/upasona/benefit-cards[/today]`, `/upasona/settings` | sessions, schedules (CSV import, copy-forward, calendar, validation), benefit cards, nudge templates, analytics |
 | Pranayam (3.2) | `/pranayam/types`, `/pranayam/acknowledgements`, `/pranayam/sessions`, `/pranayam/history`, `/pranayam/stats` | types (levels, safety, media) |
 | Ashtanga (3.3) | `/ashtanga/limbs`, `/ashtanga/days/{date}`, `/ashtanga/timers`, `/ashtanga/radar`, `/ashtanga/counters`, `/ashtanga/journal`, `/ashtanga/prompts/today` | limbs, items, prompts |
-| Scripture (3.4) | `/scripture/texts`, chapters, verses, search, plans, enrollments (pause, resume, catch-up), bookmarks, notes, reads, progress | texts, chapters, verses (CSV/JSON import), commentaries, plans |
+| Scripture (3.4) | `/scripture/texts`, chapters, whole text for offline (`/scripture/texts/{slug}/offline`), verses, search, plans, enrollments (pause, resume, catch-up), bookmarks, notes, reads, progress | texts, chapters, verses (CSV/JSON import), commentaries, plans |
 | Sanskrit (3.5) | `/sanskrit/courses`, lessons, exercises (answer), tests (submit), SRS (`/srs/due`, `/srs/review`), word of the day, certificates (PDF, public verify), recordings upload | course builder: units, lessons (reorder), exercises, tests, words |
 | Daily (3.6) | `/daily/today`, `/daily/widget` | mantras, motivational items, schedule queue, auto-fill |
-| Library (3.7) | `/library/categories`, books, in-book search, position, bookmarks, recent | categories, books (upload, license), page-text indexing |
+| Library (3.7) | `/library/categories`, books, offline manifest, in-book search, position, bookmarks, recent | categories, books (upload, license), page-text indexing |
 | Panjika (3.8) | `/panjika/day`, `/range`, `/month`, `/location`, `/upcoming`, `/festivals`, `/me/panjika/settings`, festival subscriptions | days (verified overrides, CSV), festivals, festival dates |
 | Audio (3.9) | `/audio/albums`, tracks, popular, offline manifest, plays, `/me/audio/favorites`, `/me/audio/playlists` | albums, tracks |
 | Chatbot (3.10) | `POST /chat/ask` (SSE or JSON), conversations, message feedback, flag | sites, crawl, documents, PDF upload, reindex, library sync, preview, answer log, review, stats, blocklist |

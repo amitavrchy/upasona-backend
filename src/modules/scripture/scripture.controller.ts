@@ -37,6 +37,12 @@ export class ScripturePublicController {
     return this.scripture.chapter(slug, n);
   }
 
+  /** The whole text (chapters, verses, commentaries, audio URLs) in one response, for offline reading. */
+  @Get('texts/:slug/offline')
+  offline(@Param('slug', { schema: slugOrId }) slug: string) {
+    return this.scripture.offlineText(slug);
+  }
+
   @Get('verses/:id')
   verse(@Param('id', { schema: uuidParam }) id: string) {
     return this.scripture.verse(id);

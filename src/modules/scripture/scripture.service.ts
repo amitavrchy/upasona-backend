@@ -173,6 +173,28 @@ export class ScriptureService {
     });
   }
 
+  /**
+   * A whole text for offline reading: every chapter with its published verses and commentaries.
+   * `updatedAt` is the newest change, so the app can tell whether its copy is outdated.
+   */
+  async offlineText(slugOrId: string) {
+    const t = await this.publishedText(slugOrId);
+    return this.cache.wrap(publicCacheKey('scripture', 'offline', t.id), 300, async () => {
+      const chapters = await this.db.select().from(scriptureChapters).where(eq(scriptureChapters.textId, t.id)).orderBy(asc(scriptureChapters.number));
+      const verses = await this.versesWhere(eq(scriptureVerses.textId, t.id));
+      const { rows } = await this.db.execute<{ updated_at: string | Date | null }>(
+        sql`select greatest((select max(updated_at) from scripture_verses where text_id = ${t.id}), (select max(updated_at) from scripture_chapters where text_id = ${t.id})) as updated_at`,
+      );
+      const stamp = { updatedAt: rows[0]?.updated_at ?? null };
+      return {
+        text: t,
+        updatedAt: stamp?.updatedAt ? new Date(stamp.updatedAt).toISOString() : null,
+        verseCount: verses.length,
+        chapters: chapters.map((ch) => ({ ...ch, verses: verses.filter((v) => v.chapter === ch.number) })),
+      };
+    });
+  }
+
   async verse(id: string) {
     const [v] = await this.versesWhere(eq(scriptureVerses.id, id));
     if (!v) throw new NotFoundException();

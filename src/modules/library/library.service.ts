@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, arrayContains, asc, desc, eq, gt, ilike, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { extractText, getDocumentProxy } from 'unpdf';
 import type { Database } from '../../db/database.js';
 import { sources } from '../../db/core.schema.js';
@@ -111,6 +111,25 @@ export class LibraryService implements OnModuleInit {
       pdfUrl: await this.media.url(pdfKey),
       downloadUrl: await this.media.url(pdfKey, { download: `${row.slug}.pdf` }),
     };
+  }
+
+  /**
+   * Re-sign download URLs for books saved offline. `version` and `updatedAt` tell the app whether
+   * its copy is outdated; ids missing from the result were unpublished and should be removed.
+   */
+  async offlineManifest(bookIds: string[]) {
+    if (!bookIds.length) return [];
+    const rows = await this.db
+      .select({ id: libraryBooks.id, slug: libraryBooks.slug, title: libraryBooks.title, fileSize: libraryBooks.fileSize, pageCount: libraryBooks.pageCount, version: libraryBooks.version, updatedAt: libraryBooks.updatedAt, pdfKey: libraryBooks.pdfKey, coverKey: libraryBooks.coverKey })
+      .from(libraryBooks)
+      .where(and(eq(libraryBooks.status, 'published'), inArray(libraryBooks.id, bookIds)));
+    return Promise.all(
+      rows.map(async ({ pdfKey, coverKey, ...r }) => ({
+        ...r,
+        coverUrl: await this.media.url(coverKey),
+        downloadUrl: await this.media.url(pdfKey, { download: `${r.slug}.pdf` }),
+      })),
+    );
   }
 
   /** Search inside a book's text: matching pages with snippets. */

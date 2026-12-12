@@ -98,6 +98,13 @@ export class LibraryPublicController {
     return this.library.books(q);
   }
 
+  /** Signed download URLs and versions for books kept offline (max 200). */
+  @Post('offline-manifest')
+  @HttpCode(200)
+  manifest(@Body({ schema: z.object({ bookIds: z.array(z.uuid()).max(200) }) }) b: { bookIds: string[] }) {
+    return this.library.offlineManifest(b.bookIds);
+  }
+
   /** Book detail with signed PDF URLs (reader and offline download). */
   @Get('books/:id')
   book(@Param('id', { schema: z.string().min(1).max(80) }) id: string) {

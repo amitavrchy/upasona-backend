@@ -23,8 +23,8 @@ Each user feature (F1-F16) compared with `docs/api.md`, `docs/openapi.json` and 
 
 ## Offline mode (P1.5 check)
 - Audio: `POST /audio/offline-manifest` returns signed URLs and sizes for chosen tracks.
-- Library: book detail returns `downloadUrl` (signed, `Content-Disposition: attachment`).
-- Scripture: a whole chapter (verses, translations, commentaries, audio URLs) comes from one call; a text has at most a few dozen chapters.
+- Library: book detail returns `downloadUrl` (signed, `Content-Disposition: attachment`); `POST /library/offline-manifest` (added in P1.5) re-signs URLs for saved books and returns `version`/`updatedAt` so apps can refresh outdated copies.
+- Scripture: a whole chapter comes from one call, and `GET /scripture/texts/{slug}/offline` (added in P1.5) returns the whole text (chapters, verses, commentaries, audio URLs) with an `updatedAt` stamp.
 - Panjika: `GET /panjika/range` (62 days per call) and `GET /panjika/upcoming` (366 days of events).
 - Upasona: `GET /upasona/my-schedule` returns a 35-day timetable for local alarms.
 - User data: `GET/POST /sync` for every user domain listed in `modules/sync`.
