@@ -87,7 +87,7 @@ export const envSchema = z.object({
   BKASH_APP_SECRET: z.string().optional(),
   BKASH_USERNAME: z.string().optional(),
   BKASH_PASSWORD: z.string().optional(),
-  PAYMENT_RETURN_URL: z.string().default('http://localhost:3001/donations/return'),
+  PAYMENT_RETURN_URL: z.string().default('http://localhost:3002/donate/return'),
   /** Tests only: route every gateway API call to this mock server (refused in production). */
   PAYMENT_MOCK_BASE_URL: z.url().optional(),
 
