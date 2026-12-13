@@ -53,6 +53,8 @@ describe('Panjika, audio, names, kids (e2e)', () => {
       expect(day.body.festivals.map((f: { slug: string }) => f.slug)).toEqual(['dol-jatra']);
       const upcoming = await ctx.http().get('/panjika/upcoming?from=2026-03-01&days=10').expect(200);
       expect(upcoming.body.map((e: { key: string }) => e.key)).toEqual(expect.arrayContaining(['dol-jatra', 'purnima']));
+      const list = await ctx.http().get('/panjika/festivals').expect(200);
+      expect(list.body.map((f: { slug: string }) => f.slug)).toContain('dol-jatra');
     });
 
     it('imports festival dates (regional overrides global) with a validation report', async () => {

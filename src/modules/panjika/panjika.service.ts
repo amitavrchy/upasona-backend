@@ -314,7 +314,7 @@ export class PanjikaService implements OnModuleInit {
         nextDate: sql<string | null>`(
           select min(fd.date) from festival_dates fd
           where fd.festival_id = ${ref(festivals.id)} and coalesce(fd.end_date, fd.date) >= ${from}
-            and (fd.region_id is null or fd.region_id = ${region.id}))`,
+            and (fd.region_id is null or fd.region_id = ${region.id}))`.as('next_date'),
       })
       .from(festivals)
       .where(eq(festivals.status, 'published'))
