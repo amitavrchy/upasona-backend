@@ -1,0 +1,3 @@
+# Dev/test-only dummy MASTER_KEY (base64 "dev-only-master-key..."), refused when NODE_ENV=production.
+d88fb5d1a7c26d92f19b7ba3e8846dab837a6ca9:src/config/env.spec.ts:generic-api-key:19
+fb1a5a2b6d748fa03f6a626fedc020e8de7ebd75:.env.example:generic-api-key:12
