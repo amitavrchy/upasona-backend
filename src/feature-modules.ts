@@ -20,6 +20,7 @@ import { SanskritModule } from './modules/sanskrit/sanskrit.module.js';
 import { ScriptureModule } from './modules/scripture/scripture.module.js';
 import { UpasonaModule } from './modules/upasona/upasona.module.js';
 import { VideosModule } from './modules/videos/videos.module.js';
+import { MessagingModule } from './modules/messaging/messaging.module.js';
 
 /** Product feature modules (each owns its schema, admin CRUD, public API, sync and privacy hooks). */
 export const FEATURE_MODULES = [
@@ -41,6 +42,7 @@ export const FEATURE_MODULES = [
   PanditsModule,
   DonationsModule,
   MembershipModule,
+  MessagingModule,
   EventsModule,
   ForumModule,
   VideosModule,

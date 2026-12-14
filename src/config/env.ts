@@ -21,6 +21,8 @@ export const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(20),
+  /** Connections per tenant schema (each tenant gets a small pool of its own, made on first use). */
+  TENANT_POOL_MAX: z.coerce.number().int().positive().default(4),
   REDIS_URL: z.string().default('redis://localhost:6379'),
 
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 bytes'),

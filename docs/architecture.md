@@ -107,6 +107,16 @@ flowchart LR
   Claude --> SSE[SSE stream with citations]
 ```
 
+## Organisations (multi-tenant)
+Besides the main app, the platform hosts organisations (temples, committees), each with its own app (the mobile `lib/main_tenant.dart`) and completely separate data.
+
+- **Registry:** `platform.tenants` holds each organisation's code, status, branding (name, title, tagline, about, logo, colours, contact), feature switches, allowed staff roles, messaging settings and white-label build values. Super admins manage it under `admin/tenants`.
+- **Data:** every organisation has its own Postgres schema `t_<code>` with every table. `TenantMiddleware` reads `X-Tenant` (or `?tenant=`), checks the organisation (404 `tenant_unknown`, 403 `tenant_suspended`, 404 `feature_off` for a switched-off feature's routes) and runs the request in an `AsyncLocalStorage` context. The injected database is a proxy (`DbRouter`) that sends each query to a per-organisation pool whose connections use `search_path=t_<code>,public`; Redis keys get a `t:<code>:` prefix the same way. Services need no changes.
+- **Auth:** access tokens carry the organisation (`tn`) and work only there. Main-app staff can work inside an organisation (their account is mirrored into it). A staff role the organisation turned off counts as a plain user there.
+- **Jobs:** queued jobs carry the organisation and restore its context; scheduled tasks run for the main app and then for every active organisation.
+- **Migrations:** `db:migrate` migrates the main schema and then replays the same migrations into each organisation's schema (recorded in `t_<code>.__tenant_migrations`). A new organisation can copy chosen content (scripture, panjika and so on) from the main app; only empty tables are filled.
+- **Messaging:** staff message people through their own phone. The app opens `sms:` or `wa.me` with the number and text filled in; no SMS or WhatsApp API is used, and the server only logs what was opened (`admin/messaging`).
+
 ## Payments (donations)
 Each gateway (bKash, SSLCommerz, Stripe, Razorpay) implements one interface: create a checkout, parse a webhook or return, verify, refund. The server never trusts the client's result. A donation is marked paid only when a signed webhook or a server-side verification call confirms it, and the amount and currency must match. Events are deduplicated by `(gateway, eventId)`. Receipt numbers (`UPS-YYYY-######`) come from a database sequence, and a 15-minute job reconciles pending payments.
 

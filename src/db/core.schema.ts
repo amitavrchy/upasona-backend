@@ -143,6 +143,8 @@ export const ADMIN_MODULES = [
   'pandits',
   'donations',
   'membership',
+  'messaging',
+  'tenants',
   'events',
   'forum',
   'videos',

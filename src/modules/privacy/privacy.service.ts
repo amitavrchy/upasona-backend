@@ -7,6 +7,7 @@ import { ZipArchive } from 'archiver';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { dataExports, devices, notificationPrefs, users } from '../../db/core.schema.js';
+import { tenantJobId, withTenant } from '../../common/tenancy/tenant-context.js';
 import { QUEUES } from '../../common/queue/queue.module.js';
 import { UserKeysService } from '../../common/crypto/user-keys.service.js';
 import { MediaService } from '../media/media.service.js';
@@ -25,7 +26,7 @@ export class PrivacyService {
 
   async requestExport(userId: string) {
     const [row] = await this.db.insert(dataExports).values({ userId }).returning();
-    await this.queue.add('export', { exportId: row.id }, { jobId: `export-${row.id}` });
+    await this.queue.add('export', withTenant({ exportId: row.id }), { jobId: tenantJobId(`export-${row.id}`) });
     return row;
   }
 

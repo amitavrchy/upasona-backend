@@ -26,6 +26,7 @@ docker run --rm --env-file prod.env upasona-backend:<tag> node dist/db/migrate.j
 - **Liveness:** `GET /health`.
 - **Readiness:** `GET /ready` checks the database and Redis.
 - **Shutdown:** the server drains connections on `SIGTERM`.
+- **Organisations:** the same migrate step also migrates every organisation's schema, so run it before rollout as usual. In a container whose `drizzle/` folder is not at the default place, set `MIGRATIONS_DIR`. Each organisation opens its own small connection pool (`TENANT_POOL_MAX`, default 4) on first use: budget replicas × (`DATABASE_POOL_MAX` + active organisations × `TENANT_POOL_MAX`) against the database's connection limit.
 - **Migrations:** add columns as nullable or with defaults, and backfill in a later release, so the old version keeps working during a rolling deploy.
 - **Seed:** `node dist/db/seed/seed.js` is for staging and demos only. It adds sample places, people and dates.
 

@@ -26,9 +26,13 @@ export function defaultPermissions(): PermissionMatrix {
     pandits: ['read', 'review'],
     events: ['read', 'review'],
     audit: ['read'],
+    // Messaging opens the phone's own SMS/WhatsApp app; a tenant can switch moderators off.
+    messaging: ['read', 'write'],
   };
   // Membership holds people's contact details and money: editors manage it, reviewers only read it.
   editor.membership = ['read', 'write'];
   reviewer.membership = ['read'];
+  editor.messaging = ['read', 'write'];
+  // Tenants (organisations, their apps and schemas) are platform business: super admins of the main app only.
   return { super_admin: all, editor, content_reviewer: reviewer, moderator };
 }

@@ -1,3 +1,4 @@
+import { currentTenant, withTenantQuery } from '../../common/tenancy/tenant-context.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -212,11 +213,11 @@ export class DonationsService implements OnModuleInit {
         donationId: d.id,
         amount: d.amount,
         currency: d.currency,
-        description: `${pickText(c.title, locale)} · Upasona`,
+        description: `${pickText(c.title, locale)} · ${currentTenant().tenant?.branding.appName ?? 'Upasona'}`,
         donor: { name: d.donorName, email: d.donorEmail, phone: d.donorPhone },
-        returnUrl: `${api}/donations/return/${g.name}/${d.id}`,
-        cancelUrl: `${api}/donations/return/${g.name}/${d.id}?status=cancel`,
-        notifyUrl: `${api}/donations/webhooks/${g.name}`,
+        returnUrl: withTenantQuery(`${api}/donations/return/${g.name}/${d.id}`),
+        cancelUrl: withTenantQuery(`${api}/donations/return/${g.name}/${d.id}?status=cancel`),
+        notifyUrl: withTenantQuery(`${api}/donations/webhooks/${g.name}`),
       });
       const [updated] = await this.db.update(donations).set({ gatewayRef: checkout.gatewayRef, checkoutUrl: checkout.redirectUrl }).where(eq(donations.id, d.id)).returning();
       return this.checkoutResponse(updated, checkout.clientData ?? null);
@@ -409,7 +410,7 @@ export class DonationsService implements OnModuleInit {
 
   private async thank(d: Donation) {
     const amount = `${toMajor(d.amount, d.currency)} ${d.currency}`;
-    const receiptUrl = `${this.config.get('PUBLIC_API_URL', { infer: true }).replace(/\/$/, '')}/donations/${d.id}/receipt?token=${this.accessToken(d.id)}`;
+    const receiptUrl = withTenantQuery(`${this.config.get('PUBLIC_API_URL', { infer: true }).replace(/\/$/, '')}/donations/${d.id}/receipt?token=${this.accessToken(d.id)}`);
     if (d.userId) {
       await this.notifications.notifyUser(d.userId, { category: 'donation', titleKey: 'community.donation_title', bodyKey: 'community.donation_body', args: { amount, receipt: d.receiptNo ?? '' }, data: { type: 'donation', donationId: d.id } });
     }

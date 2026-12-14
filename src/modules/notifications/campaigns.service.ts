@@ -15,6 +15,7 @@ import {
   type CampaignVariant,
 } from '../../db/core.schema.js';
 import { pickText, type Locale } from '../../common/localized.js';
+import { tenantJobId, withTenant } from '../../common/tenancy/tenant-context.js';
 import { QUEUES } from '../../common/queue/queue.module.js';
 import { NotificationsService } from './notifications.service.js';
 import { ref } from '../../db/ref.js';
@@ -65,7 +66,7 @@ export class CampaignsService {
     if (!c.variants.length) throw new BadRequestException('Campaign needs at least one variant');
     const runAt = at && at.getTime() > Date.now() ? at : new Date();
     await this.db.update(notificationCampaigns).set({ status: 'scheduled', scheduledAt: runAt }).where(eq(notificationCampaigns.id, id));
-    await this.queue.add('campaign', { campaignId: id }, { jobId: `campaign-${id}-${runAt.getTime()}`, delay: Math.max(0, runAt.getTime() - Date.now()) });
+    await this.queue.add('campaign', withTenant({ campaignId: id }), { jobId: tenantJobId(`campaign-${id}-${runAt.getTime()}`), delay: Math.max(0, runAt.getTime() - Date.now()) });
     return this.get(id);
   }
 

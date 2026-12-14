@@ -2,6 +2,7 @@ import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import type { Env } from '../../config/env.js';
+import { currentTenant } from '../tenancy/tenant-context.js';
 
 export const REDIS = Symbol('REDIS');
 
@@ -33,20 +34,61 @@ export class RedisCache {
 
   /** Delete every key with this prefix (SCAN, never KEYS). */
   async delPrefix(prefix: string): Promise<void> {
+    // A tenant connection prefixes keys it's given, but SCAN neither applies nor strips the prefix.
+    const own = this.redis.options.keyPrefix ?? '';
     let cursor = '0';
     do {
-      const [next, keys] = await this.redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 200);
+      const [next, keys] = await this.redis.scan(cursor, 'MATCH', `${own}${prefix}*`, 'COUNT', 200);
       cursor = next;
-      if (keys.length) await this.redis.del(...keys);
+      if (keys.length) await this.redis.del(...keys.map((k) => k.slice(own.length)));
     } while (cursor !== '0');
+  }
+}
+
+/**
+ * The main connection, plus one per tenant whose keys all start with `t:<code>:` (made on first
+ * use). `proxy` is what REDIS injects: caches, leaderboards, DAU counts and rate limits of a
+ * tenant never mix with another's.
+ */
+export class RedisRouter {
+  private readonly tenants = new Map<string, Redis>();
+  readonly proxy: Redis;
+
+  constructor(
+    private readonly url: string,
+    readonly main: Redis,
+  ) {
+    this.proxy = new Proxy({} as Redis, {
+      get: (_target, prop) => {
+        const r = this.current();
+        const value: unknown = Reflect.get(r, prop, r);
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(r) : value;
+      },
+    });
+  }
+
+  current(): Redis {
+    const code = currentTenant().code;
+    if (!code) return this.main;
+    let r = this.tenants.get(code);
+    if (!r) {
+      r = new Redis(this.url, { maxRetriesPerRequest: null, keyPrefix: `t:${code}:` });
+      r.on('error', () => undefined);
+      this.tenants.set(code, r);
+    }
+    return r;
+  }
+
+  async close() {
+    await Promise.all([this.main, ...this.tenants.values()].map((r) => r.quit().catch(() => undefined)));
   }
 }
 
 @Injectable()
 class RedisCloser implements OnApplicationShutdown {
-  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+  constructor(private readonly router: RedisRouter) {}
   async onApplicationShutdown() {
-    await this.redis.quit().catch(() => undefined);
+    await this.router.close();
   }
 }
 
@@ -55,14 +97,15 @@ class RedisCloser implements OnApplicationShutdown {
 @Module({
   providers: [
     {
-      provide: REDIS,
+      provide: RedisRouter,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
-        new Redis(config.get('REDIS_URL'), { maxRetriesPerRequest: null, lazyConnect: false }),
+        new RedisRouter(config.get('REDIS_URL'), new Redis(config.get('REDIS_URL'), { maxRetriesPerRequest: null, lazyConnect: false })),
     },
+    { provide: REDIS, inject: [RedisRouter], useFactory: (router: RedisRouter) => router.proxy },
     RedisCache,
     RedisCloser,
   ],
-  exports: [REDIS, RedisCache],
+  exports: [REDIS, RedisCache, RedisRouter],
 })
 export class RedisModule {}

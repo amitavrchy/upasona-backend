@@ -8,6 +8,8 @@ import robotsParser from 'robots-parser';
 import { extractText, getDocumentProxy } from 'unpdf';
 import type { Database } from '../../db/database.js';
 import type { Env } from '../../config/env.js';
+import { tenantJobId, withTenant } from '../../common/tenancy/tenant-context.js';
+import { TenantJobs } from '../../common/tenancy/tenant-directory.js';
 import { QUEUES } from '../../common/queue/queue.module.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { MediaService } from '../media/media.service.js';
@@ -57,11 +59,11 @@ export class ChatIngestService implements OnModuleInit {
   // ---------- queueing ----------
 
   enqueueCrawl(siteId: string) {
-    return this.queue.add('crawl-site', { siteId }, { jobId: `crawl-${siteId}-${Date.now()}`, attempts: 2 });
+    return this.queue.add('crawl-site', withTenant({ siteId }), { jobId: tenantJobId(`crawl-${siteId}-${Date.now()}`), attempts: 2 });
   }
 
   enqueueDocument(documentId: string) {
-    return this.queue.add('ingest-document', { documentId }, { jobId: `doc-${documentId}-${Date.now()}` });
+    return this.queue.add('ingest-document', withTenant({ documentId }), { jobId: tenantJobId(`doc-${documentId}-${Date.now()}`) });
   }
 
   async enqueueDueSites() {
@@ -242,13 +244,18 @@ export class ChatIngestService implements OnModuleInit {
 
 @Processor(QUEUES.ingestion, { concurrency: 2 })
 export class ChatIngestProcessor extends WorkerHost {
-  constructor(private readonly ingest: ChatIngestService) {
+  constructor(
+    private readonly ingest: ChatIngestService,
+    private readonly jobs: TenantJobs,
+  ) {
     super();
   }
 
   process(job: Job<{ siteId?: string; documentId?: string }>) {
-    if (job.name === 'crawl-site' && job.data.siteId) return this.ingest.crawlSite(job.data.siteId);
-    if (job.name === 'ingest-document' && job.data.documentId) return this.ingest.ingestDocument(job.data.documentId);
-    return Promise.resolve(null);
+    return this.jobs.run<unknown>(job.data, (): Promise<unknown> => {
+      if (job.name === 'crawl-site' && job.data.siteId) return this.ingest.crawlSite(job.data.siteId);
+      if (job.name === 'ingest-document' && job.data.documentId) return this.ingest.ingestDocument(job.data.documentId);
+      return Promise.resolve(null);
+    });
   }
 }

@@ -7,6 +7,7 @@ import { isUniqueViolation } from '../../db/errors.js';
 import type { AuthUser } from './user.types.js';
 import type { Redis } from 'ioredis';
 import { REDIS } from '../../common/redis/redis.module.js';
+import { DbRouter } from '../../common/tenancy/db-router.js';
 
 /** Redis HyperLogLog of the users active on a UTC day (unique counts without storing who). */
 export const dauKey = (date: string) => `an:dau:${date}`;
@@ -28,7 +29,33 @@ export class UsersRepository {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     @Inject(REDIS) private readonly redis: Redis,
+    private readonly router: DbRouter,
   ) {}
+
+  /**
+   * A main-app staff member working inside a tenant: their account is mirrored into the tenant
+   * (same id, their main-app role) so audit entries, reviews and the like point at a real user
+   * there. Plain users of the main app get nothing.
+   */
+  async bridgePlatformStaff(id: string): Promise<AuthUser | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const [staff] = await this.router.main.select(authColumns).from(users).where(eq(users.id, id));
+    if (!staff || staff.disabled || staff.role === 'user') return null;
+    const mirror = { id, name: staff.name, role: staff.role, locale: staff.locale, timezone: staff.timezone };
+    const upsert = (contact: { email: string | null; phone: string | null }) =>
+      this.db
+        .insert(users)
+        .values({ ...mirror, ...contact })
+        .onConflictDoUpdate({ target: users.id, set: { role: staff.role, name: staff.name, disabled: false } });
+    try {
+      await upsert({ email: staff.email, phone: staff.phone });
+    } catch (error) {
+      // Someone in the tenant already signed up with that email or phone: mirror without contact details.
+      if (!isUniqueViolation(error)) throw error;
+      await upsert({ email: null, phone: null });
+    }
+    return { ...staff, regionId: null };
+  }
 
   async findAuthUser(id: string): Promise<AuthUser | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;

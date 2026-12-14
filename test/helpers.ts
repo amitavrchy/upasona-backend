@@ -39,11 +39,15 @@ export async function resetDb(db: Database) {
   // Standalone sequences (receipt and member numbers) are not owned by a table, so TRUNCATE leaves them.
   const seqs = await db.execute<{ sequencename: string }>(sql`select sequencename from pg_sequences where schemaname = 'public'`);
   for (const s of seqs.rows) await db.execute(sql.raw(`ALTER SEQUENCE "${s.sequencename}" RESTART`));
+  // Organisations: their schemas go entirely, and the registry is emptied.
+  const schemas = await db.execute<{ nspname: string }>(sql`select nspname from pg_namespace where nspname like 't\_%'`);
+  for (const s of schemas.rows) await db.execute(sql.raw(`DROP SCHEMA "${s.nspname}" CASCADE`));
+  await db.execute(sql`TRUNCATE platform.tenants`);
 }
 
 /** Drop app keys (caches, leaderboards, gate tokens, rate limits) from the test Redis; queue data stays. */
 export async function resetRedis(redis: Redis) {
-  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'chat:*', 'forum:*', 'an:*', 'throttle:*']) {
+  for (const pattern of ['pub:*', 'lb:*', 'kids:*', 'chat:*', 'forum:*', 'an:*', 'throttle:*', 't:*']) {
     let cursor = '0';
     do {
       const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 500);

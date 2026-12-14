@@ -30,6 +30,7 @@ import { SettingsModule } from './modules/settings/settings.module.js';
 import { SyncModule } from './modules/sync/sync.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { FEATURE_MODULES } from './feature-modules.js';
+import { TenantsModule } from './modules/tenants/tenants.module.js';
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { FEATURE_MODULES } from './feature-modules.js';
     SyncModule,
     PrivacyModule,
     HealthModule,
+    TenantsModule,
     ...FEATURE_MODULES,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
