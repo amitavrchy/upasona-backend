@@ -1,5 +1,6 @@
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { DonationsModule } from './modules/donations/donations.module.js';
+import { MembershipModule } from './modules/membership/membership.module.js';
 import { EventsModule } from './modules/events/events.module.js';
 import { ForumModule } from './modules/forum/forum.module.js';
 import { PanditsModule } from './modules/pandits/pandits.module.js';
@@ -39,6 +40,7 @@ export const FEATURE_MODULES = [
   TemplesModule,
   PanditsModule,
   DonationsModule,
+  MembershipModule,
   EventsModule,
   ForumModule,
   VideosModule,

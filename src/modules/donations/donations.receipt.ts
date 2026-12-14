@@ -21,10 +21,39 @@ export interface ReceiptData {
 }
 
 /** A5 donation receipt (each line in the font for its script). */
-export async function receiptPdf(r: ReceiptData): Promise<Buffer> {
+export function receiptPdf(r: ReceiptData): Promise<Buffer> {
+  return simpleReceiptPdf({
+    title: `Upasona donation receipt ${r.receiptNo}`,
+    heading: 'Donation receipt',
+    rows: [
+      ['Receipt no.', r.receiptNo],
+      ['Date', r.paidAt.toISOString().slice(0, 10)],
+      ['Donor', r.donor],
+      ['Campaign', r.campaign],
+      ['Beneficiary', r.beneficiary],
+      ['Registration', r.registrationInfo],
+      ['Amount', r.amount],
+      ['Paid via', r.gateway],
+      ['Transaction', r.transactionId],
+    ],
+    thanks: 'Thank you for your generosity.',
+  });
+}
+
+export interface SimpleReceipt {
+  /** PDF document title. */
+  title: string;
+  heading: string;
+  /** Label and value; rows without a value are left out. */
+  rows: [string, string | null | undefined][];
+  thanks: string;
+}
+
+/** An A5 receipt: brand, heading, labelled rows and a thank-you line (each line in the font for its script). */
+export async function simpleReceiptPdf(r: SimpleReceipt): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  pdf.setTitle(`Upasona donation receipt ${r.receiptNo}`);
+  pdf.setTitle(r.title);
   const fonts = new Map<string, PDFFont>();
   const font = async (text: string) => {
     const file = fontFile(text);
@@ -49,18 +78,10 @@ export async function receiptPdf(r: ReceiptData): Promise<Buffer> {
     y -= 24;
   };
   await line('Upasona', 22, saffron, 26);
-  await line('Donation receipt', 15, ink, 34);
-  await row('Receipt no.', r.receiptNo);
-  await row('Date', r.paidAt.toISOString().slice(0, 10));
-  await row('Donor', r.donor);
-  await row('Campaign', r.campaign);
-  await row('Beneficiary', r.beneficiary);
-  if (r.registrationInfo) await row('Registration', r.registrationInfo);
-  await row('Amount', r.amount);
-  await row('Paid via', r.gateway);
-  if (r.transactionId) await row('Transaction', r.transactionId);
+  await line(r.heading, 15, ink, 34);
+  for (const [label, value] of r.rows) if (value) await row(label, value);
   y -= 16;
-  await line('Thank you for your generosity.', 12, saffron);
+  await line(r.thanks, 12, saffron);
   page.drawText('Issued electronically by Upasona; no signature is required.', { x: 40, y: 40, size: 8, font: await font('x'), color: grey });
   return Buffer.from(await pdf.save());
 }

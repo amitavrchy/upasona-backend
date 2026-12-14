@@ -86,3 +86,37 @@ export const donationEvents = table(
   },
   (t) => [unique().on(t.gateway, t.eventId), index().on(t.donationId)],
 );
+
+/** Who an appeal goes to: every user, active members, or members of some membership types. */
+export const APPEAL_AUDIENCE = ['all', 'members', 'tiers'] as const;
+export type AppealAudience = (typeof APPEAL_AUDIENCE)[number];
+export const APPEAL_STATUS = ['draft', 'scheduled', 'sending', 'sent', 'cancelled'] as const;
+export type AppealStatus = (typeof APPEAL_STATUS)[number];
+
+/**
+ * A request for donations with its context (why, for what, by when), sent as a push
+ * notification and shown in the app. It may point at a campaign people can give to online.
+ */
+export const donationAppeals = table(
+  'donation_appeals',
+  {
+    id: id(),
+    campaignId: uuid().references(() => donationCampaigns.id, { onDelete: 'set null' }),
+    title: localized().notNull(),
+    /** The context: why the money is needed and what it will do. */
+    message: localized().notNull(),
+    audience: text().$type<AppealAudience>().notNull().default('members'),
+    tierIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
+    /** A suggested amount in minor units (shown, never enforced). */
+    suggestedAmount: bigint({ mode: 'number' }),
+    currency: text().notNull().default('BDT'),
+    /** Last day to give, if there is one. */
+    deadline: timestamp({ withTimezone: true }),
+    status: text().$type<AppealStatus>().notNull().default('draft'),
+    scheduledAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    recipients: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index().on(t.status, t.scheduledAt), index().on(t.sentAt)],
+);
