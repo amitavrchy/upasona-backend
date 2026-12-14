@@ -6,9 +6,14 @@ describe('s3Credentials', () => {
     expect(s3Credentials('a', 'b')).toEqual({ accessKeyId: 'a', secretAccessKey: 'b' });
   });
 
-  it('defers the error to the first media call when keys are missing', async () => {
-    const creds = s3Credentials('', '');
+  it('uses the default AWS credential chain (instance role) without static keys', async () => {
+    const creds = s3Credentials('', '', () => Promise.resolve({ accessKeyId: 'ASIA', secretAccessKey: 's', sessionToken: 't' }));
     expect(typeof creds).toBe('function');
+    await expect((creds as () => Promise<unknown>)()).resolves.toEqual({ accessKeyId: 'ASIA', secretAccessKey: 's', sessionToken: 't' });
+  });
+
+  it('defers the error to the first media call when no credentials exist', async () => {
+    const creds = s3Credentials('', '', () => Promise.reject(new Error('Could not load credentials from any providers')));
     await expect((creds as () => Promise<unknown>)()).rejects.toThrow(/not configured/);
   });
 });

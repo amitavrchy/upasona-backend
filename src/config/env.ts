@@ -68,6 +68,13 @@ export const envSchema = z.object({
   CHAT_MODEL: z.string().default('claude-opus-5-5'),
   CHAT_EFFORT: z.enum(['low', 'medium', 'high']).default('low'),
   CHAT_MAX_QUESTIONS_PER_HOUR: z.coerce.number().int().positive().default(30),
+  /** "bedrock": Claude + Titan embeddings on Amazon Bedrock via the AWS default credential chain (instance role). */
+  AI_PROVIDER: z.enum(['anthropic', 'bedrock']).default('anthropic'),
+  BEDROCK_REGION: z.string().optional(),
+  BEDROCK_CHAT_MODEL_ID: z.string().default('eu.anthropic.claude-opus-5-5'),
+  /** Client-side refusal fallback on Bedrock (server-side fallbacks are not available there); empty disables it. */
+  BEDROCK_FALLBACK_MODEL_ID: z.string().default('eu.anthropic.claude-opus-4-8'),
+  BEDROCK_EMBED_MODEL_ID: z.string().default('amazon.titan-embed-text-v2:0'),
   VOYAGE_API_KEY: z.string().optional(),
   VOYAGE_MODEL: z.string().default('voyage-3.5'),
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.45),

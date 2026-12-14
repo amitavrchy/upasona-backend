@@ -1,14 +1,25 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InMemoryDisk, S3Disk, StorageModule } from '@nestjs/storage';
+import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import type { Env } from '../../config/env.js';
 import { MediaAdminController } from './media.controller.js';
 import { MediaService } from './media.service.js';
 
-// Without keys the API still boots; only media calls fail until S3 is configured.
-export function s3Credentials(accessKeyId: string, secretAccessKey: string) {
+/**
+ * Static keys (local MinIO) when both are set; otherwise the AWS default credential chain
+ * (env, profile, EC2 instance role), resolved lazily so the API still boots without any.
+ */
+export function s3Credentials(accessKeyId: string, secretAccessKey: string, chain: () => Promise<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }> = fromNodeProviderChain()) {
   if (accessKeyId && secretAccessKey) return { accessKeyId, secretAccessKey };
-  return () => Promise.reject(new Error('Media storage is not configured: set S3_ACCESS_KEY and S3_SECRET_KEY'));
+  return async () => {
+    try {
+      const { accessKeyId: id, secretAccessKey: secret, sessionToken } = await chain();
+      return { accessKeyId: id, secretAccessKey: secret, ...(sessionToken ? { sessionToken } : {}) };
+    } catch (error) {
+      throw new Error(`Media storage is not configured: set S3_ACCESS_KEY/S3_SECRET_KEY or provide AWS credentials (${(error as Error).message})`);
+    }
+  };
 }
 
 // Global: nearly every feature resolves media keys to URLs.

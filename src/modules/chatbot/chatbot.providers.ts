@@ -1,4 +1,7 @@
+import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 import Anthropic from '@anthropic-ai/sdk';
+import { betaRefusalFallbackMiddleware } from '@anthropic-ai/sdk/lib/middleware';
+import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.js';
@@ -41,6 +44,40 @@ export class VoyageEmbeddings implements EmbeddingProvider {
   }
 }
 
+/** Amazon Titan Text Embeddings v2 on Bedrock (multilingual), sized to the vector column. */
+export class BedrockTitanEmbeddings implements EmbeddingProvider {
+  readonly name: string;
+  constructor(
+    private readonly client: Pick<BedrockRuntimeClient, 'send'>,
+    private readonly modelId: string,
+  ) {
+    this.name = `bedrock:${modelId}`;
+  }
+
+  async embed(texts: string[]): Promise<number[][]> {
+    const out: number[][] = Array.from({ length: texts.length });
+    // Titan embeds one text per call: run a few in parallel.
+    for (let i = 0; i < texts.length; i += 8) {
+      await Promise.all(
+        texts.slice(i, i + 8).map(async (inputText, j) => {
+          const res = await this.client.send(
+            new InvokeModelCommand({
+              modelId: this.modelId,
+              contentType: 'application/json',
+              accept: 'application/json',
+              body: JSON.stringify({ inputText, dimensions: EMBEDDING_DIMENSIONS, normalize: true }),
+            }),
+          );
+          const body = JSON.parse(new TextDecoder().decode(res.body)) as { embedding: number[] };
+          if (body.embedding?.length !== EMBEDDING_DIMENSIONS) throw new Error(`Bedrock embeddings returned ${body.embedding?.length} dimensions`);
+          out[i + j] = body.embedding;
+        }),
+      );
+    }
+    return out;
+  }
+}
+
 /** Hashed bag-of-words embeddings for development and tests (no external calls). */
 export class LocalEmbeddings implements EmbeddingProvider {
   readonly name = 'local-hash';
@@ -49,7 +86,13 @@ export class LocalEmbeddings implements EmbeddingProvider {
   }
 }
 
+const bedrockRegion = (config: ConfigService<Env, true>) =>
+  config.get('BEDROCK_REGION', { infer: true }) ?? process.env.AWS_REGION ?? config.get('S3_REGION', { infer: true });
+
 export function embeddingProvider(config: ConfigService<Env, true>): EmbeddingProvider {
+  if (config.get('AI_PROVIDER', { infer: true }) === 'bedrock' && config.get('NODE_ENV', { infer: true }) !== 'test') {
+    return new BedrockTitanEmbeddings(new BedrockRuntimeClient({ region: bedrockRegion(config) }), config.get('BEDROCK_EMBED_MODEL_ID', { infer: true }));
+  }
   const key = config.get('VOYAGE_API_KEY', { infer: true });
   if (key) return new VoyageEmbeddings(key, config.get('VOYAGE_MODEL', { infer: true }));
   if (config.get('NODE_ENV', { infer: true }) === 'production') {
@@ -89,16 +132,16 @@ export interface Answerer {
  * thinking, streaming, and server-side refusal fallback.
  */
 export class ClaudeAnswerer implements Answerer {
-  private readonly client: Anthropic;
-
+  /**
+   * @param client first-party client, or Bedrock (cast: same beta.messages.stream surface).
+   * @param serverFallback server-side refusal fallback; not available on Bedrock, which uses the client middleware.
+   */
   constructor(
-    apiKey: string | undefined,
+    private readonly client: Anthropic,
     private readonly model: string,
     private readonly effort: 'low' | 'medium' | 'high',
-  ) {
-    // Without a key the client falls back to ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile.
-    this.client = apiKey ? new Anthropic({ apiKey }) : new Anthropic();
-  }
+    private readonly serverFallback = true,
+  ) {}
 
   async *answer(input: AnswerInput, signal?: AbortSignal): AsyncGenerator<AnswerEvent> {
     const history: Anthropic.Beta.Messages.BetaMessageParam[] = input.history.flatMap((h) => [
@@ -111,8 +154,7 @@ export class ClaudeAnswerer implements Answerer {
         max_tokens: 16000,
         thinking: { type: 'adaptive' },
         output_config: { effort: this.effort },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(this.serverFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
         system: input.system,
         messages: [
           ...history,
@@ -172,5 +214,17 @@ export class ScriptedAnswerer implements Answerer {
 
 export function answerer(config: ConfigService<Env, true>): Answerer {
   if (config.get('NODE_ENV', { infer: true }) === 'test') return new ScriptedAnswerer();
-  return new ClaudeAnswerer(config.get('ANTHROPIC_API_KEY', { infer: true }), config.get('CHAT_MODEL', { infer: true }), config.get('CHAT_EFFORT', { infer: true }));
+  const effort = config.get('CHAT_EFFORT', { infer: true });
+  if (config.get('AI_PROVIDER', { infer: true }) === 'bedrock') {
+    const fallback = config.get('BEDROCK_FALLBACK_MODEL_ID', { infer: true });
+    // Default AWS credential chain (instance role on EC2).
+    const client = new AnthropicBedrock({
+      awsRegion: bedrockRegion(config),
+      ...(fallback ? { middleware: [betaRefusalFallbackMiddleware([{ model: fallback }])] } : {}),
+    });
+    return new ClaudeAnswerer(client as unknown as Anthropic, config.get('BEDROCK_CHAT_MODEL_ID', { infer: true }), effort, false);
+  }
+  const apiKey = config.get('ANTHROPIC_API_KEY', { infer: true });
+  // Without a key the client falls back to ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile.
+  return new ClaudeAnswerer(apiKey ? new Anthropic({ apiKey }) : new Anthropic(), config.get('CHAT_MODEL', { infer: true }), effort);
 }
