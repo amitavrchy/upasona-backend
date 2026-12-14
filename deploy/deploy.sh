@@ -55,7 +55,7 @@ ln -sfn "$REL" "$CURRENT.tmp" && mv -T "$CURRENT.tmp" "$CURRENT"
 systemctl restart "$SERVICE"
 if healthy; then
   echo "deployed $SHA"
-  ls -1dt "$RELEASES"/*/ | tail -n +$((KEEP + 1)) | grep -v -e "$REL" -e "${PREV:-none}" | xargs -r rm -rf
+  ls -1dt "$RELEASES"/*/ | tail -n +$((KEEP + 1)) | grep -v -e "$REL" -e "${PREV:-none}" | xargs -r rm -rf || true
   exit 0
 fi
 
