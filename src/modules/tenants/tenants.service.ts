@@ -79,10 +79,10 @@ export class TenantsService {
   private async stats(t: Tenant) {
     const db = this.router.forSchema(t.schemaName);
     const res = await db.execute<{ users: number; staff: number; members: number; active7d: number }>(sql`
-      select (select count(*)::int from users) as users,
-             (select count(*)::int from users where role <> 'user') as staff,
+      select (select count(*)::int from users where not platform_staff) as users,
+             (select count(*)::int from users where role <> 'user' and not platform_staff and not disabled) as staff,
              (select count(*)::int from memberships where status = 'active') as members,
-             (select count(*)::int from users where last_active_at > now() - interval '7 days') as "active7d"`);
+             (select count(*)::int from users where not platform_staff and last_active_at > now() - interval '7 days') as "active7d"`);
     return res.rows[0];
   }
 
@@ -270,7 +270,7 @@ export class TenantsService {
         .current()
         .select({ id: users.id, name: users.name, email: users.email, phone: users.phone, role: users.role, lastActiveAt: users.lastActiveAt, disabled: users.disabled })
         .from(users)
-        .where(ne(users.role, 'user'))
+        .where(and(ne(users.role, 'user'), eq(users.platformStaff, false)))
         .orderBy(users.role, users.name),
     );
   }
@@ -284,7 +284,9 @@ export class TenantsService {
       const [existing] = await db
         .select({ id: users.id })
         .from(users)
-        .where(or(email ? eq(users.email, email) : undefined, input.phone ? eq(users.phone, input.phone) : undefined));
+        .where(
+          and(eq(users.platformStaff, false), or(email ? eq(users.email, email) : undefined, input.phone ? eq(users.phone, input.phone) : undefined)),
+        );
       if (existing) {
         const [u] = await db.update(users).set({ role: input.role, disabled: false }).where(eq(users.id, existing.id)).returning({ id: users.id, role: users.role });
         return u;
@@ -299,7 +301,10 @@ export class TenantsService {
 
   setStaffRole(id: string, userId: string, role: UserRole) {
     return this.inTenant(id, async () => {
-      const [u] = await this.router.current().update(users).set({ role }).where(eq(users.id, userId)).returning({ id: users.id, role: users.role });
+      const [u] = await this.router.current().update(users)
+        .set({ role })
+        .where(and(eq(users.id, userId), eq(users.platformStaff, false)))
+        .returning({ id: users.id, role: users.role });
       if (!u) throw new NotFoundException('User not found in this organisation');
       return u;
     });

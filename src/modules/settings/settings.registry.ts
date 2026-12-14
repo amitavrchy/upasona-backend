@@ -1,5 +1,19 @@
 import { z } from 'zod';
 
+type PaymentAccount = { method: 'bkash' | 'nagad' | 'rocket' | 'upay' | 'bank' | 'cash' | 'other'; label: string; account: string; accountType?: string; instructions?: { bn: string; en?: string; hi?: string } };
+const paymentAccounts = (methods: [PaymentAccount['method'], ...PaymentAccount['method'][]]) =>
+  z
+    .array(
+      z.object({
+        method: z.enum(methods),
+        label: z.string().trim().min(1).max(80),
+        account: z.string().trim().max(120),
+        accountType: z.string().trim().max(40).optional(),
+        instructions: z.object({ bn: z.string().max(500), en: z.string().max(500).optional(), hi: z.string().max(500).optional() }).optional(),
+      }),
+    )
+    .max(10);
+
 /** Every runtime-configurable setting, with its schema and default. Admins edit these in the panel. */
 export const SETTINGS = {
   'upasona.missedNudgeDelayMinutes': { schema: z.number().int().min(15).max(720), default: 90, public: false },
@@ -26,21 +40,9 @@ export const SETTINGS = {
   /** How many months ahead a member may pay in advance. */
   'membership.maxAdvanceMonths': { schema: z.number().int().min(0).max(24), default: 12, public: true },
   /** Where members send dues (shown on the pay screen). */
-  'membership.paymentAccounts': {
-    schema: z
-      .array(
-        z.object({
-          method: z.enum(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'cash', 'other']),
-          label: z.string().trim().min(1).max(80),
-          account: z.string().trim().max(120),
-          accountType: z.string().trim().max(40).optional(),
-          instructions: z.object({ bn: z.string().max(500), en: z.string().max(500).optional(), hi: z.string().max(500).optional() }).optional(),
-        }),
-      )
-      .max(10),
-    default: [] as { method: 'bkash' | 'nagad' | 'rocket' | 'upay' | 'bank' | 'cash' | 'other'; label: string; account: string; accountType?: string; instructions?: { bn: string; en?: string; hi?: string } }[],
-    public: true,
-  },
+  'membership.paymentAccounts': { schema: paymentAccounts(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'cash', 'other']), default: [] as PaymentAccount[], public: true },
+  /** Where donors send money (shown on the donate screen); empty = the membership accounts above. */
+  'donations.paymentAccounts': { schema: paymentAccounts(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'other']), default: [] as PaymentAccount[], public: true },
   'app.minSupportedVersion': { schema: z.object({ android: z.string(), ios: z.string() }), default: { android: '1.0.0', ios: '1.0.0' }, public: true },
 } as const;
 

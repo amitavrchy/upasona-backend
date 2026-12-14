@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "platform_staff" boolean DEFAULT false NOT NULL;

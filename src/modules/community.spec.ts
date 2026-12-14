@@ -1,6 +1,5 @@
-import { createHmac } from 'node:crypto';
 import { contentHash, moderate } from '../common/moderation/moderation.js';
-import { InvalidSignatureError, RazorpayGateway, StripeGateway, toMajor, toMinor } from './donations/donations.gateways.js';
+import { toMajor, toMinor } from './donations/donations.money.js';
 import { eventIcs } from './events/events.service.js';
 import { withinHours } from './pandits/pandits.service.js';
 import { slugFor } from './temples/temples.service.js';
@@ -53,35 +52,12 @@ describe('pandit hours', () => {
   });
 });
 
-describe('payment gateways', () => {
+describe('money', () => {
   it('converts minor and major units per currency', () => {
     expect(toMajor(50_000, 'BDT')).toBe('500.00');
     expect(toMajor(1500, 'JPY')).toBe('1500');
     expect(toMinor('1000.00', 'BDT')).toBe(100_000);
     expect(toMinor('19.99', 'USD')).toBe(1999);
-  });
-
-  it('verifies Stripe signatures with a 5-minute tolerance', () => {
-    const g = new StripeGateway('sk', 'whsec_x');
-    const raw = Buffer.from('{"id":"evt_1"}');
-    const t = 1_800_000_000;
-    const sig = (secret: string, ts = t) => `t=${ts},v1=${createHmac('sha256', secret).update(`${ts}.${raw.toString()}`).digest('hex')}`;
-    expect(() => g.verify(raw, sig('whsec_x'), t * 1000)).not.toThrow();
-    expect(() => g.verify(raw, `${sig('whsec_x')},v1=deadbeef`, t * 1000)).not.toThrow(); // secret rotation: any v1 may match
-    expect(() => g.verify(raw, sig('whsec_other'), t * 1000)).toThrow(InvalidSignatureError);
-    expect(() => g.verify(raw, sig('whsec_x'), (t + 301) * 1000)).toThrow(/tolerance/);
-    expect(() => g.verify(raw, undefined)).toThrow(InvalidSignatureError);
-  });
-
-  it('verifies Razorpay payment and webhook signatures', async () => {
-    const g = new RazorpayGateway('key', 'secret', 'whsec');
-    const sig = createHmac('sha256', 'secret').update('order_1|pay_1').digest('hex');
-    await expect(g.handleReturn({ razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: sig }, { gatewayRef: 'order_1' })).resolves.toMatchObject({ status: 'succeeded', paymentId: 'pay_1' });
-    expect(() => g.handleReturn({ razorpay_order_id: 'order_2', razorpay_payment_id: 'pay_1', razorpay_signature: sig }, { gatewayRef: 'order_1' })).toThrow(InvalidSignatureError);
-    const body = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1', order_id: 'order_1', amount: 5000, currency: 'INR' } } } });
-    const whSig = createHmac('sha256', 'whsec').update(body).digest('hex');
-    await expect(g.handleWebhook({ headers: { 'x-razorpay-signature': whSig, 'x-razorpay-event-id': 'ev1' }, rawBody: Buffer.from(body), body: null })).resolves.toMatchObject({ eventId: 'ev1', status: 'succeeded', gatewayRef: 'order_1', amount: 5000 });
-    expect(() => g.handleWebhook({ headers: { 'x-razorpay-signature': '00' }, rawBody: Buffer.from(body), body: null })).toThrow(InvalidSignatureError);
   });
 });
 

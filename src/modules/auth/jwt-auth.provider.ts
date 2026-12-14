@@ -25,8 +25,8 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
       if (user && tenant && user.role !== 'user' && !roleOn(tenant, user.role)) return { ...user, role: 'user' as const };
       return user;
     }
-    // Main-app staff may work inside a tenant (the admin panel's organisation switcher).
-    if (tokenTenant === null && tenant) return this.users.bridgePlatformStaff(claims.sub);
+    // A token works only where it was issued: no main-app account, staff or not, reaches a
+    // tenant's data, and no tenant's account reaches another's or the main app's.
     return null;
   }
 }

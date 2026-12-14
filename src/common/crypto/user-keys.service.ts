@@ -6,7 +6,7 @@ import { users } from '../../db/core.schema.js';
 import { CryptoService } from './crypto.service.js';
 import { currentTenant } from '../tenancy/tenant-context.js';
 
-/** A platform admin working in a tenant has the same id there but a different key. */
+/** Keys are per schema: an id is looked up only in the app it belongs to. */
 const cacheKey = (userId: string) => `${currentTenant().schema ?? 'public'}:${userId}`;
 
 /** Encrypts and decrypts a user's private data with that user's data key. */

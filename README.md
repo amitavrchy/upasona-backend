@@ -15,7 +15,7 @@ This is the NestJS 12 REST API for **Upasona**, a daily Hindu spiritual companio
 | Calendar and media | Panjika (tithi, nakshatra, sunrise, Rahu kaal, festival dates), bhajan player (albums, playlists, offline manifest) |
 | Assistant | A RAG chatbot over approved sources only: robots-compliant crawling, cited answers, not-found when unsure |
 | Family | Baby names (letter, nakshatra and rashi filters), kids' stories with a parental gate, quizzes with XP, badges and leaderboards (quiz and Sanskrit only) |
-| Community | Temple finder, pandit booking, donations (bKash, SSLCommerz, Stripe, Razorpay) with receipts, events with RSVPs, a moderated forum |
+| Community | Temple finder, pandit booking, donations (bKash, Nagad, bank transfer by transaction ID, checked by staff) with receipts, events with RSVPs, a moderated forum |
 | Platform | OTP plus Google and Apple sign-in, RBAC (4 staff roles), content workflow with source and license on every item, audit log, offline sync (last write wins), encryption, data export and delete, notification preferences and campaigns, consent-based analytics |
 
 Out of scope by design, with titles naming these topics refused: Puran, puja vidhi, vrata katha, rashifal/Jyotish/kundali, japa counter, Shraddha/Tarpan/Antyeshti.

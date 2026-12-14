@@ -1,13 +1,12 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { authIdentities, users } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
 import type { AuthUser } from './user.types.js';
 import type { Redis } from 'ioredis';
 import { REDIS } from '../../common/redis/redis.module.js';
-import { DbRouter } from '../../common/tenancy/db-router.js';
 
 /** Redis HyperLogLog of the users active on a UTC day (unique counts without storing who). */
 export const dauKey = (date: string) => `an:dau:${date}`;
@@ -29,38 +28,14 @@ export class UsersRepository {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     @Inject(REDIS) private readonly redis: Redis,
-    private readonly router: DbRouter,
   ) {}
-
-  /**
-   * A main-app staff member working inside a tenant: their account is mirrored into the tenant
-   * (same id, their main-app role) so audit entries, reviews and the like point at a real user
-   * there. Plain users of the main app get nothing.
-   */
-  async bridgePlatformStaff(id: string): Promise<AuthUser | null> {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-    const [staff] = await this.router.main.select(authColumns).from(users).where(eq(users.id, id));
-    if (!staff || staff.disabled || staff.role === 'user') return null;
-    const mirror = { id, name: staff.name, role: staff.role, locale: staff.locale, timezone: staff.timezone };
-    const upsert = (contact: { email: string | null; phone: string | null }) =>
-      this.db
-        .insert(users)
-        .values({ ...mirror, ...contact })
-        .onConflictDoUpdate({ target: users.id, set: { role: staff.role, name: staff.name, disabled: false } });
-    try {
-      await upsert({ email: staff.email, phone: staff.phone });
-    } catch (error) {
-      // Someone in the tenant already signed up with that email or phone: mirror without contact details.
-      if (!isUniqueViolation(error)) throw error;
-      await upsert({ email: null, phone: null });
-    }
-    return { ...staff, regionId: null };
-  }
 
   async findAuthUser(id: string): Promise<AuthUser | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.id, id));
-    if (!row || row.disabled) return null;
+    const [found] = await this.db.select({ ...authColumns, platformStaff: users.platformStaff }).from(users).where(eq(users.id, id));
+    // Accounts once copied in from the main app (see platformCopiesSql) never sign in.
+    if (!found || found.disabled || found.platformStaff) return null;
+    const { platformStaff: _copy, ...row } = found;
     // Cheap activity tracking for DAU/MAU, at most once per minute per user.
     void this.db
       .update(users)
@@ -78,12 +53,12 @@ export class UsersRepository {
   }
 
   async findByEmail(email: string) {
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.email, email.toLowerCase()));
+    const [row] = await this.db.select(authColumns).from(users).where(and(eq(users.email, email.toLowerCase()), eq(users.platformStaff, false)));
     return row ?? null;
   }
 
   async findByPhone(phone: string) {
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.phone, phone));
+    const [row] = await this.db.select(authColumns).from(users).where(and(eq(users.phone, phone), eq(users.platformStaff, false)));
     return row ?? null;
   }
 
@@ -131,7 +106,7 @@ export class UsersRepository {
       .select(authColumns)
       .from(authIdentities)
       .innerJoin(users, eq(users.id, authIdentities.userId))
-      .where(sql`${authIdentities.provider} = ${provider} and ${authIdentities.subject} = ${subject}`);
+      .where(sql`${authIdentities.provider} = ${provider} and ${authIdentities.subject} = ${subject} and ${users.platformStaff} = false`);
     if (linked) return linked;
 
     const user = email

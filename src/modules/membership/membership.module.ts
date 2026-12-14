@@ -281,21 +281,22 @@ export class MembershipAdminController {
     return this.membership.remind({ manual: true });
   }
 
+  /** Payments people sent in (the review queue with status=submitted). */
   @Get('payments')
-  @AdminAccess('membership', 'read')
+  @AdminAccess('payments', 'read')
   payments(@Query({ schema: paymentsQuery }) q: z.infer<typeof paymentsQuery> & { status?: PaymentStatus; method?: PaymentMethod }) {
     return this.membership.listPayments(q);
   }
 
   @Post('payments/:id/verify')
-  @AdminAccess('membership', 'write')
+  @AdminAccess('payments', 'review')
   @HttpCode(200)
   verify(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }) {
     return this.membership.verifyPayment(user.id, id, b.note);
   }
 
   @Post('payments/:id/reject')
-  @AdminAccess('membership', 'write')
+  @AdminAccess('payments', 'review')
   @HttpCode(200)
   rejectPayment(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
     return this.membership.rejectPayment(user.id, id, b.reason);

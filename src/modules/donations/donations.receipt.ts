@@ -16,14 +16,17 @@ export interface ReceiptData {
   beneficiary: string;
   registrationInfo: string | null;
   amount: string;
-  gateway: string;
+  /** How it was paid, e.g. "bKash". */
+  method: string;
   transactionId: string | null;
+  /** The app (organisation) issuing it. */
+  issuer: string;
 }
 
 /** A5 donation receipt (each line in the font for its script). */
 export function receiptPdf(r: ReceiptData): Promise<Buffer> {
   return simpleReceiptPdf({
-    title: `Upasona donation receipt ${r.receiptNo}`,
+    title: `${r.issuer} donation receipt ${r.receiptNo}`,
     heading: 'Donation receipt',
     rows: [
       ['Receipt no.', r.receiptNo],
@@ -33,7 +36,7 @@ export function receiptPdf(r: ReceiptData): Promise<Buffer> {
       ['Beneficiary', r.beneficiary],
       ['Registration', r.registrationInfo],
       ['Amount', r.amount],
-      ['Paid via', r.gateway],
+      ['Paid via', r.method],
       ['Transaction', r.transactionId],
     ],
     thanks: 'Thank you for your generosity.',

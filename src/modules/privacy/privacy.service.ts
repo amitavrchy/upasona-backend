@@ -58,7 +58,7 @@ export class PrivacyService {
       for (const p of this.registry.all()) parts[p.name] = await p.export(job.userId);
 
       const buffer = await zip(Object.entries(parts).map(([name, data]) => ({ name: `${name}.json`, data: JSON.stringify(data, null, 2) })));
-      const key = `exports/${job.userId}/${exportId}.zip`;
+      const key = this.media.ownKey(`exports/${job.userId}/${exportId}.zip`);
       await this.media.putBuffer(key, buffer, 'application/zip');
       await this.db.update(dataExports).set({ status: 'ready', fileKey: key, completedAt: new Date() }).where(eq(dataExports.id, exportId));
     } catch (error) {

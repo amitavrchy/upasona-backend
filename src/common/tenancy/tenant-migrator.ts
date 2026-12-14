@@ -28,8 +28,23 @@ export function tenantStatements(migrationSql: string, schema: string) {
 }
 
 /**
+ * Main-app staff used to be copied into tenants (same id as their main-app account; tenant users
+ * never share an id with one otherwise). Main-app accounts no longer reach tenant data, so any such
+ * copy is switched off for good: no email or phone, no role, disabled. The row stays so audit
+ * entries and reviews keep pointing at a real user.
+ */
+export function platformCopiesSql(schema: string) {
+  if (!/^t_[a-z0-9_]+$/.test(schema)) throw new Error(`Invalid tenant schema ${schema}`);
+  return `UPDATE "${schema}"."users" AS u
+    SET platform_staff = true, email = NULL, phone = NULL, role = 'user', disabled = true
+    FROM "public"."users" AS m
+    WHERE m.id = u.id
+      AND (NOT u.platform_staff OR u.email IS NOT NULL OR u.phone IS NOT NULL OR u.role <> 'user' OR NOT u.disabled)`;
+}
+
+/**
  * Creates the schema if needed and applies every migration it hasn't had yet, each in its own
- * transaction, recording them in `<schema>.__tenant_migrations`. Returns the names applied.
+ * transaction, recording them in `<schema>.__tenant_migrations`. Then brings platform copies in line (above). Returns the names applied.
  */
 export async function migrateTenantSchema(pool: pg.Pool, schema: string, dir = migrationsDir()): Promise<string[]> {
   if (!/^t_[a-z0-9_]+$/.test(schema)) throw new Error(`Invalid tenant schema ${schema}`);
@@ -53,6 +68,7 @@ export async function migrateTenantSchema(pool: pg.Pool, schema: string, dir = m
         throw new Error(`Tenant migration ${m.name} failed for ${schema}: ${(error as Error).message}`, { cause: error });
       }
     }
+    await client.query(platformCopiesSql(schema));
   } finally {
     client.release();
   }

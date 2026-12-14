@@ -42,6 +42,8 @@ export class AdminUsersController {
       .from(users)
       .where(
         and(
+          // Platform copies (main-app super admins, see bridgePlatformStaff) aren't the organisation's people.
+          eq(users.platformStaff, false),
           term ? or(ilike(users.name, term), ilike(users.email, term), ilike(users.phone, term)) : undefined,
           q.role ? eq(users.role, q.role) : undefined,
           q.before ? lt(users.createdAt, q.before) : undefined,
@@ -60,13 +62,16 @@ export class AdminUsersController {
     @Body({ schema: updateSchema }) body: z.infer<typeof updateSchema>,
     @CurrentUser() actor: AuthUser,
   ) {
-    const [target] = await this.db.select({ role: users.role }).from(users).where(eq(users.id, id));
+    const [target] = await this.db
+      .select({ role: users.role })
+      .from(users)
+      .where(and(eq(users.id, id), eq(users.platformStaff, false)));
     if (!target) throw new ForbiddenException();
     const touchesSuper = body.role === 'super_admin' || target.role === 'super_admin';
     if ((body.role || touchesSuper) && actor.role !== 'super_admin') throw new ForbiddenException('Only a Super Admin can change roles');
     if (id === actor.id && (body.disabled || (body.role && body.role !== actor.role))) throw new ForbiddenException('You cannot demote or disable yourself');
     if (target.role === 'super_admin' && body.role && body.role !== 'super_admin') {
-      const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.role, 'super_admin'));
+      const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(users).where(and(eq(users.role, 'super_admin'), eq(users.platformStaff, false), eq(users.disabled, false)));
       if (n <= 1) throw new ForbiddenException('At least one Super Admin must remain');
     }
     const [row] = await this.db.update(users).set(body).where(eq(users.id, id)).returning({ id: users.id, role: users.role, disabled: users.disabled });

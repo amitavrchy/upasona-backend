@@ -6,7 +6,7 @@ import { users } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
 import { ref } from '../../db/ref.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
-import { toMajor } from '../donations/donations.gateways.js';
+import { toMajor } from '../donations/donations.money.js';
 import { simpleReceiptPdf } from '../donations/donations.receipt.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
