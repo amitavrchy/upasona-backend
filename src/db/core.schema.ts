@@ -142,6 +142,7 @@ export const ADMIN_MODULES = [
   'temples',
   'pandits',
   'donations',
+  'membership',
   'events',
   'forum',
   'videos',
@@ -266,6 +267,8 @@ export const NOTIFICATION_CATEGORIES = [
   'community',
   'pandit_booking',
   'donation',
+  'donation_appeal',
+  'membership',
   'campaign',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];

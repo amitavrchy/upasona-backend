@@ -36,6 +36,9 @@ export async function resetDb(db: Database) {
   if (res.rows.length) {
     await db.execute(sql.raw(`TRUNCATE ${res.rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`));
   }
+  // Standalone sequences (receipt and member numbers) are not owned by a table, so TRUNCATE leaves them.
+  const seqs = await db.execute<{ sequencename: string }>(sql`select sequencename from pg_sequences where schemaname = 'public'`);
+  for (const s of seqs.rows) await db.execute(sql.raw(`ALTER SEQUENCE "${s.sequencename}" RESTART`));
 }
 
 /** Drop app keys (caches, leaderboards, gate tokens, rate limits) from the test Redis; queue data stays. */

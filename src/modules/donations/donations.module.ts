@@ -14,7 +14,8 @@ import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
 import { SUPPORTED_CURRENCIES } from './donations.gateways.js';
-import { DONATION_STATUS, GATEWAYS, donationCampaigns, type DonationStatus, type GatewayName } from './donations.schema.js';
+import { DonationAppealsService } from './donations.appeals.js';
+import { APPEAL_AUDIENCE, DONATION_STATUS, GATEWAYS, donationAppeals, donationCampaigns, type AppealAudience, type DonationStatus, type GatewayName } from './donations.schema.js';
 import { DonationsService, type CreateDonation } from './donations.service.js';
 
 const currency = z.enum(SUPPORTED_CURRENCIES as [string, ...string[]]);
@@ -52,6 +53,83 @@ const CampaignsAdmin = createAdminCrudController({
   labelField: 'title',
   searchColumns: () => [donationCampaigns.slug, donationCampaigns.title],
 });
+
+const appealBase = z.object({
+  campaignId: z.uuid().nullable().optional(),
+  title: localizedText,
+  /** The context: why the money is needed, what it will do. */
+  message: localizedText,
+  audience: z.enum(APPEAL_AUDIENCE).default('members'),
+  tierIds: z.array(z.uuid()).max(50).default([]),
+  suggestedAmount: z.number().int().positive().max(10_000_000_000).nullable().optional(),
+  currency: currency.default('BDT'),
+  deadline: z.coerce.date().nullable().optional(),
+});
+const appealTiers = (a: { audience?: AppealAudience; tierIds?: string[] }, ctx: z.RefinementCtx) => {
+  if (a.audience === 'tiers' && !a.tierIds?.length) ctx.addIssue({ code: 'custom', message: 'Choose at least one membership type', path: ['tierIds'] });
+};
+const appealGuard = rejectOutOfScope(['title', 'message']);
+
+const AppealsAdmin = createAdminCrudController({
+  path: 'donations/appeals',
+  module: 'donations',
+  entityType: 'donation_appeal',
+  table: donationAppeals,
+  create: appealBase.superRefine(appealGuard).superRefine(appealTiers),
+  update: appealBase.partial().superRefine(appealGuard).superRefine(appealTiers),
+  localizedFields: ['title', 'message'],
+  labelField: 'title',
+  searchColumns: () => [donationAppeals.title],
+});
+
+@ApiTags('admin:donations')
+@ApiBearerAuth()
+@Controller('admin/donations/appeals')
+export class AppealActionsController {
+  constructor(private readonly appeals: DonationAppealsService) {}
+
+  /** How many people an audience reaches. */
+  @Post('estimate')
+  @AdminAccess('donations', 'read')
+  @HttpCode(200)
+  estimate(@Body({ schema: z.object({ audience: z.enum(APPEAL_AUDIENCE), tierIds: z.array(z.uuid()).max(50).default([]) }) }) b: { audience: AppealAudience; tierIds: string[] }) {
+    return this.appeals.estimate(b.audience, b.tierIds);
+  }
+
+  /** Send the appeal as a push notification now, or at scheduledAt. */
+  @Post(':id/send')
+  @AdminAccess('donations', 'publish')
+  @HttpCode(200)
+  send(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ scheduledAt: z.coerce.date().nullable().optional() }) }) b: { scheduledAt?: Date | null }) {
+    return this.appeals.send(id, b.scheduledAt ?? null);
+  }
+
+  @Post(':id/cancel')
+  @AdminAccess('donations', 'publish')
+  @HttpCode(200)
+  cancel(@Param('id', { schema: uuidParam }) id: string) {
+    return this.appeals.cancel(id);
+  }
+}
+
+@ApiTags('donations')
+@Authenticate({ optional: true })
+@Can.Anyone()
+@Controller('donations/appeals')
+export class AppealsController {
+  constructor(private readonly appeals: DonationAppealsService) {}
+
+  /** Recent appeals for the caller (members also see members-only ones). */
+  @Get()
+  list(@CurrentUser() user: AuthUser | null) {
+    return this.appeals.list(user);
+  }
+
+  @Get(':id')
+  one(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser | null) {
+    return this.appeals.one(id, user);
+  }
+}
 
 const createSchema = z.object({
   campaignId: z.string().min(1).max(80),
@@ -218,7 +296,11 @@ export class DonationsAdminController {
   }
 }
 
-@Module({ controllers: [DonationsPublicController, DonationsController, MyDonationsController, DonationsAdminController, CampaignsAdmin], providers: [DonationsService] })
+// Appeal routes come before the donation routes, so /donations/appeals is not read as a donation id.
+@Module({
+  controllers: [AppealsController, AppealActionsController, DonationsPublicController, DonationsController, MyDonationsController, DonationsAdminController, CampaignsAdmin, AppealsAdmin],
+  providers: [DonationsService, DonationAppealsService],
+})
 export class DonationsModule implements OnModuleInit {
   constructor(
     private readonly donations: DonationsService,

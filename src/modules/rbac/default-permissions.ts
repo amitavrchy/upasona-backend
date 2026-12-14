@@ -27,5 +27,8 @@ export function defaultPermissions(): PermissionMatrix {
     events: ['read', 'review'],
     audit: ['read'],
   };
+  // Membership holds people's contact details and money: editors manage it, reviewers only read it.
+  editor.membership = ['read', 'write'];
+  reviewer.membership = ['read'];
   return { super_admin: all, editor, content_reviewer: reviewer, moderator };
 }
