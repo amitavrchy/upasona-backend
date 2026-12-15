@@ -23,6 +23,7 @@ import {
   type NudgeKind,
   type SlotPrefs,
   type UpasonaSlot,
+  upasonaAlarmTones,
 } from './upasona.schema.js';
 import { SyncService } from '../sync/sync.service.js';
 
@@ -43,6 +44,9 @@ const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(
  * When the alarm rings: the scheduled time plus the user's offset, moved into the user's
  * window if one is set (to the nearest edge).
  */
+/** `.mp3`, `.wav`…: the apps keep the downloaded tone under this name (iOS picks the codec by it). */
+const extension = (key: string) => /\.[a-z0-9]{2,5}$/i.exec(key)?.[0].toLowerCase() ?? '.mp3';
+
 export function alarmAt(entry: { time: string; startsAt: string }, prefs: Pick<SlotPrefs, 'offsetMinutes' | 'window'>): Date {
   const base = toMinutes(entry.time);
   let m = base + prefs.offsetMinutes;
@@ -497,6 +501,18 @@ export class UpasonaService {
         .where(eq(upasonaBenefitCards.status, 'published'))
         .orderBy(asc(upasonaBenefitCards.id));
       return this.media.withUrls(rows);
+    });
+  }
+
+  /** Published alarm tones people can pick (the app downloads the file once). */
+  async alarmTones() {
+    return this.cache.wrap(publicCacheKey('upasona', 'alarm-tones'), 300, async () => {
+      const rows = await this.db
+        .select({ id: upasonaAlarmTones.id, name: upasonaAlarmTones.name, audioKey: upasonaAlarmTones.audioKey, durationSeconds: upasonaAlarmTones.durationSeconds })
+        .from(upasonaAlarmTones)
+        .where(eq(upasonaAlarmTones.status, 'published'))
+        .orderBy(asc(upasonaAlarmTones.sortOrder), asc(upasonaAlarmTones.id));
+      return (await this.media.withUrls(rows)).map(({ audioKey, ...t }) => ({ ...t, sound: `tone:${t.id}`, fileName: `${t.id}${extension(audioKey)}` }));
     });
   }
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { localizedText, optionalLocalizedText } from '../../common/localized.js';
 import { isoDate } from '../../common/time/dates.js';
-import { NUDGE_KINDS, UPASONA_SOUNDS, upasonaSlot } from './upasona.schema.js';
+import { NUDGE_KINDS, TONE_PREFIX, UPASONA_SOUNDS, upasonaSlot } from './upasona.schema.js';
 
 const slot = z.enum(upasonaSlot.enumValues);
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'Use HH:MM');
@@ -111,12 +111,17 @@ export const logSchema = z.object({
 
 export const skipSchema = z.object({ date: isoDate.optional(), slot: slot.optional() });
 
+/** An uploaded alarm tone, by id. */
+const TONE_RE = new RegExp(`^${TONE_PREFIX}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`, 'i');
+
 const slotPrefs = z.object({
   enabled: z.boolean(),
-  offsetMinutes: z.number().int().min(-120).max(120),
+  /** Negative rings before the scheduled time (up to three hours early). */
+  offsetMinutes: z.number().int().min(-180).max(120),
   window: z.object({ start: hhmm, end: hhmm }).nullable(),
-  sound: z.enum(UPASONA_SOUNDS),
+  sound: z.union([z.enum(UPASONA_SOUNDS), z.string().regex(TONE_RE).transform((v) => v.toLowerCase() as `tone:${string}`)]),
   preReminder: z.boolean(),
+  preReminderMinutes: z.number().int().min(1).max(180).nullable(),
   /** Weekdays the alarm rings on (0 = Sunday … 6 = Saturday); an empty list silences the slot. */
   days: z
     .array(z.number().int().min(0).max(6))
@@ -134,3 +139,11 @@ export const userSettingsSchema = z.object({
 
 export const historyQuery = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 export const summaryQuery = z.object({ year: z.coerce.number().int().min(2020).max(2100).optional() });
+
+export const alarmToneSchema = z.object({
+  name: localizedText,
+  audioKey: z.string().min(1).max(300),
+  durationSeconds: z.number().int().min(1).max(600).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(10_000).default(0),
+  ...contentMeta,
+});

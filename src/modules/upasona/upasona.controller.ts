@@ -54,6 +54,13 @@ export class UpasonaPublicController {
   sounds() {
     return UPASONA_SOUNDS;
   }
+
+  /** Tones the organisation uploaded for alarms; a person's `sound` is then `tone:<id>`. */
+  @Public()
+  @Get('alarm-tones')
+  alarmTones() {
+    return this.upasona.alarmTones();
+  }
 }
 
 @ApiTags('upasona')

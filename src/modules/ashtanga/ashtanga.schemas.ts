@@ -58,6 +58,7 @@ export const journalSchema = z.object({
   clientUpdatedAt: z.coerce.date().optional(),
 });
 
+export const historyQuery = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 export const radarQuery = z.object({ period: z.enum(['week', 'month']).default('week'), date: isoDate.optional() });
 export const journalQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20), cursor: z.string().optional(), limb: limb.optional() });
 export { isoDate };

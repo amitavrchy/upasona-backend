@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { uuidParam } from '../../common/content/admin-crud.factory.js';
 import type { AuthUser } from '../users/user.types.js';
 import { ASHTANGA_LIMBS } from './ashtanga.schema.js';
-import { daySchema, isoDate, journalQuery, journalSchema, radarQuery, timerSchema } from './ashtanga.schemas.js';
+import { daySchema, historyQuery, isoDate, journalQuery, journalSchema, radarQuery, timerSchema } from './ashtanga.schemas.js';
 import { AshtangaService } from './ashtanga.service.js';
 
 @ApiTags('ashtanga')
@@ -58,6 +58,12 @@ export class AshtangaUserController {
   @Get('radar')
   radar(@CurrentUser() user: AuthUser, @Query({ schema: radarQuery }) q: z.infer<typeof radarQuery>) {
     return this.ashtanga.radar(user.id, q.period, q.date);
+  }
+
+  /** A colour per day for the practice calendar: green = a full day, yellow = some limbs, red = none. */
+  @Get('history')
+  history(@CurrentUser() user: AuthUser, @Query({ schema: historyQuery }) q: z.infer<typeof historyQuery>) {
+    return this.ashtanga.history(user.id, q);
   }
 
   @Get('counters')
