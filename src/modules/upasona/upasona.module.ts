@@ -8,8 +8,8 @@ import { SyncRegistry, type SyncPushResult } from '../sync/sync.registry.js';
 import { UpasonaAdminService } from './upasona.admin.service.js';
 import { UpasonaAdminController, UpasonaPublicController, UpasonaUserController } from './upasona.controller.js';
 import { UpasonaReminders } from './upasona.reminders.js';
-import { NUDGE_KINDS, upasonaBenefitCards, upasonaNudgeTemplates, upasonaSchedules, upasonaSessions } from './upasona.schema.js';
-import { benefitCardSchema, logSchema, nudgeTemplateSchema, scheduleSchema, sessionSchema, userSettingsSchema } from './upasona.schemas.js';
+import { NUDGE_KINDS, upasonaAlarmTones, upasonaBenefitCards, upasonaNudgeTemplates, upasonaSchedules, upasonaSessions } from './upasona.schema.js';
+import { alarmToneSchema, benefitCardSchema, logSchema, nudgeTemplateSchema, scheduleSchema, sessionSchema, userSettingsSchema } from './upasona.schemas.js';
 import { UpasonaService } from './upasona.service.js';
 
 const SessionsAdmin = createAdminCrudController({
@@ -41,6 +41,20 @@ const SchedulesAdmin = createAdminCrudController({
       f.to ? lte(upasonaSchedules.date, f.to) : undefined,
     ),
   orderColumn: () => upasonaSchedules.date,
+});
+
+const AlarmTonesAdmin = createAdminCrudController({
+  path: 'upasona/alarm-tones',
+  module: 'upasona',
+  entityType: 'upasona_alarm_tone',
+  table: upasonaAlarmTones,
+  create: alarmToneSchema,
+  update: alarmToneSchema.partial(),
+  workflow: true,
+  localizedFields: ['name'],
+  labelField: 'name',
+  searchColumns: () => [upasonaAlarmTones.name],
+  orderColumn: () => upasonaAlarmTones.sortOrder,
 });
 
 const BenefitCardsAdmin = createAdminCrudController({
@@ -75,7 +89,7 @@ const syncLog = logSchema.extend({ id: z.uuid(), clientUpdatedAt: z.coerce.date(
 const syncSettings = userSettingsSchema.extend({ clientUpdatedAt: z.coerce.date() });
 
 @Module({
-  controllers: [UpasonaPublicController, UpasonaUserController, UpasonaAdminController, SessionsAdmin, SchedulesAdmin, BenefitCardsAdmin, NudgesAdmin],
+  controllers: [UpasonaPublicController, UpasonaUserController, UpasonaAdminController, SessionsAdmin, SchedulesAdmin, AlarmTonesAdmin, BenefitCardsAdmin, NudgesAdmin],
   providers: [UpasonaService, UpasonaAdminService, UpasonaReminders],
   exports: [UpasonaService, UpasonaAdminService],
 })

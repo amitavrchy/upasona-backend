@@ -24,6 +24,8 @@ export const SETTINGS = {
     default: { asanaMinutes: 20, pranayamaMinutes: 10, pratyaharaMinutes: 5, dharanaMinutes: 10, dhyanaMinutes: 15 },
     public: true,
   },
+  /** How many of the eight limbs make a day green in the Ashtanga calendar (fewer: yellow). */
+  'ashtanga.fullDayLimbs': { schema: z.number().int().min(1).max(8), default: 8, public: true },
   'chatbot.enabled': { schema: z.boolean(), default: true, public: true },
   'chatbot.blockedTopics': { schema: z.array(z.string().max(100)).max(500), default: [] as string[], public: false },
   'chatbot.disclaimer': { schema: z.object({ bn: z.string(), en: z.string().optional(), hi: z.string().optional() }), default: { bn: 'উত্তরগুলি শুধুমাত্র অনুমোদিত উৎস থেকে নেওয়া। ব্যক্তিগত সিদ্ধান্তের জন্য অভিজ্ঞ গুরু বা আচার্যের পরামর্শ নিন।', en: 'Answers come only from approved sources. For personal decisions, consult an experienced teacher.' }, public: true },

@@ -8,7 +8,7 @@ import { RedisCache } from '../../common/redis/redis.module.js';
 import { UserKeysService } from '../../common/crypto/user-keys.service.js';
 import { publicCacheKey } from '../../common/content/content.registry.js';
 import { decodeCursor, encodeCursor } from '../../common/http/pagination.js';
-import { addDays, localDate } from '../../common/time/dates.js';
+import { addDays, dateRange, daysBetween, localDate } from '../../common/time/dates.js';
 import { computeStreaks } from '../../common/time/streaks.js';
 import { newerThanStored } from '../sync/lww.js';
 import { MediaService } from '../media/media.service.js';
@@ -96,6 +96,20 @@ const practisedOn = (d: Omit<DayRow, 'id' | 'userId' | 'clientUpdatedAt' | 'upda
       return false;
   }
 };
+
+export type PracticeDayStatus = 'green' | 'yellow' | 'red' | 'pending' | 'none';
+
+/** Calendar colour for a day from how many limbs were practised. */
+export function practiceDayStatus(limbs: number, full: number, opts: { isToday: boolean; beforeJoining: boolean }): PracticeDayStatus {
+  if (limbs >= full) return 'green';
+  if (limbs > 0) return 'yellow';
+  if (opts.beforeJoining) return 'none';
+  return opts.isToday ? 'pending' : 'red';
+}
+
+/** Limbs practised on a stored day, plus Pranayama from pranayam sessions. */
+export const limbsPractised = (d: Parameters<typeof practisedOn>[0] | undefined, pranayamSeconds: number) =>
+  ASHTANGA_LIMBS.filter((l) => (l === 'pranayama' ? pranayamSeconds > 0 : !!d && practisedOn(d, l)));
 
 @Injectable()
 export class AshtangaService {
@@ -248,6 +262,28 @@ export class AshtangaService {
     };
     const [current, previous] = await Promise.all([window(end), window(addDays(end, -span))]);
     return { period, ...current, previous };
+  }
+
+  /** Per day from `from` to `to` (default: the last 20 weeks): which limbs were practised and the colour. */
+  async history(userId: string, opts: { from?: string; to?: string }) {
+    const today = await this.userToday(userId);
+    const to = opts.to && opts.to < today ? opts.to : today;
+    const from = opts.from ?? addDays(to, -139);
+    if (from > to) throw new BadRequestException('from must not be after to');
+    if (daysBetween(from, to) > 400) throw new BadRequestException('At most 400 days');
+    const [[u], full, rows, pranayam] = await Promise.all([
+      this.db.select({ createdAt: users.createdAt, timezone: users.timezone }).from(users).where(eq(users.id, userId)),
+      this.settings.get('ashtanga.fullDayLimbs'),
+      this.db.select().from(ashtangaDays).where(and(eq(ashtangaDays.userId, userId), gte(ashtangaDays.date, from), lte(ashtangaDays.date, to))),
+      this.pranayam.secondsByDate(userId, from, to),
+    ]);
+    const joined = localDate(u?.timezone ?? 'Asia/Dhaka', u?.createdAt ?? new Date());
+    const byDate = new Map(rows.map((r) => [r.date, r]));
+    const days = dateRange(from, to).map((date) => {
+      const limbs = limbsPractised(byDate.get(date), pranayam.get(date) ?? 0);
+      return { date, limbs, count: limbs.length, status: practiceDayStatus(limbs.length, full, { isToday: date === today, beforeJoining: date < joined }) };
+    });
+    return { from, to, fullDayLimbs: full, days };
   }
 
   /** Today's per-limb values and cumulative practice days/minutes and streak per limb. */

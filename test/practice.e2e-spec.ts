@@ -151,6 +151,26 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
       await ctx.http().put('/upasona/settings').set(user.auth).send({ evening: { days: [0, 1, 2, 3, 4, 5, 6] } }).expect(200);
     });
 
+    it('offers the alarm tones the admin uploaded, and an alarm well before the time', async () => {
+      const toneId = await publish(ctx, admin, '/admin/upasona/alarm-tones', { name: { bn: 'শঙ্খধ্বনি', en: 'Conch at dawn' }, audioKey: 'alarm-tones/conch-dawn.wav', durationSeconds: 20, ...meta() });
+      const draft = await ctx.http().post('/admin/upasona/alarm-tones').set(admin.auth).send({ name: { bn: 'খসড়া' }, audioKey: 'alarm-tones/draft.mp3', ...meta() }).expect(201);
+      const list = await ctx.http().get('/upasona/alarm-tones').expect(200);
+      expect(list.body).toEqual([expect.objectContaining({ id: toneId, sound: `tone:${toneId}`, fileName: `${toneId}.wav`, durationSeconds: 20, name: expect.objectContaining({ en: 'Conch at dawn' }) })]);
+      expect(list.body[0].audioUrl).toEqual(expect.any(String));
+      expect(list.body.some((t: { id: string }) => t.id === draft.body.id)).toBe(false);
+
+      await ctx.http().put('/upasona/settings').set(user.auth).send({ morning: { sound: 'tone:not-a-uuid' } }).expect(400);
+      await ctx.http().put('/upasona/settings').set(user.auth).send({ morning: { offsetMinutes: -181 } }).expect(400);
+      const res = await ctx
+        .http()
+        .put('/upasona/settings')
+        .set(user.auth)
+        .send({ morning: { sound: `tone:${toneId.toUpperCase()}`, offsetMinutes: -90, preReminder: true, preReminderMinutes: 30 } })
+        .expect(200);
+      expect(res.body.morning).toMatchObject({ sound: `tone:${toneId}`, offsetMinutes: -90, preReminderMinutes: 30 });
+      await ctx.http().put('/upasona/settings').set(user.auth).send({ morning: { sound: 'bell', offsetMinutes: -10, preReminderMinutes: null } }).expect(200);
+    });
+
     it('sends no backup push for a session already done', async () => {
       const reminders = ctx.app.get(UpasonaReminders);
       const result = await reminders.fire('alarm', { userId: user.id, date: today, slot: 'morning', fireAt: new Date().toISOString() });
@@ -231,6 +251,13 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
 
       const counters = await ctx.http().get('/ashtanga/counters').set(user.auth).expect(200);
       expect(counters.body.overallStreak.current).toBe(1);
+
+      // Five of eight limbs today (no Pratyahara, Dharana or Samadhi yet): yellow until the day is full.
+      const history = await ctx.http().get(`/ashtanga/history?from=${addDays(today, -1)}&to=${today}`).set(user.auth).expect(200);
+      expect(history.body.fullDayLimbs).toBe(8);
+      const todayRow = history.body.days.find((d: { date: string }) => d.date === today);
+      expect(todayRow).toMatchObject({ count: 5, status: 'yellow', limbs: ['yama', 'niyama', 'asana', 'pranayama', 'dhyana'] });
+      await ctx.http().get(`/ashtanga/history?from=${today}&to=${addDays(today, -3)}`).set(user.auth).expect(400);
     });
 
     it('keeps the journal encrypted at rest and marks the Samadhi reflection', async () => {

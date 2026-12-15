@@ -37,7 +37,7 @@ export function planReminders(input: PlanInput, now = Date.now()): { kind: Kind;
     const entry = { time: s.time, startsAt: new Date(s.startsAtEpoch * 1000).toISOString() };
     const alarm = alarmAt(entry, prefs).getTime();
     const candidates: [Kind, number][] = [['alarm', alarm]];
-    if (prefs.preReminder) candidates.push(['pre', alarm - input.preMinutes * 60_000]);
+    if (prefs.preReminder) candidates.push(['pre', alarm - (prefs.preReminderMinutes ?? input.preMinutes) * 60_000]);
     if (input.settings.missedNudge) candidates.push(['missed', (s.startsAtEpoch + s.windowMinutes * 60 + input.nudgeDelayMinutes * 60) * 1000]);
     for (const [kind, t] of candidates) {
       if (t > now - 60_000 && t < now + HORIZON_MS) out.push({ kind, date: s.date, slot: s.slot, fireAt: new Date(t) });
