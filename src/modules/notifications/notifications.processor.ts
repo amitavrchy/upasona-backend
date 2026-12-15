@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { QUEUES } from '../../common/queue/queue.module.js';
+import { TenantJobs } from '../../common/tenancy/tenant-directory.js';
 import type { NotificationCategory } from '../../db/core.schema.js';
 import { CampaignsService } from './campaigns.service.js';
 import { NotificationsService } from './notifications.service.js';
@@ -23,11 +24,16 @@ export class NotificationsProcessor extends WorkerHost {
   constructor(
     private readonly campaigns: CampaignsService,
     private readonly notifications: NotificationsService,
+    private readonly jobs: TenantJobs,
   ) {
     super();
   }
 
-  async process(job: Job) {
+  process(job: Job) {
+    return this.jobs.run(job.data as Record<string, unknown>, () => this.handle(job));
+  }
+
+  private async handle(job: Job) {
     switch (job.name) {
       case 'campaign':
         return this.campaigns.run((job.data as { campaignId: string }).campaignId);

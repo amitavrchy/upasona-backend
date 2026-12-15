@@ -1,3 +1,4 @@
+import { currentTenant } from '../../common/tenancy/tenant-context.js';
 import { Body, Controller, Get, HttpCode, Param, Put } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser } from '@nestjs/authentication';
@@ -22,7 +23,18 @@ export class RbacController {
   @Get('me')
   @Can(AdminPolicy, 'staff')
   async me(@CurrentUser() user: AuthUser) {
-    return { role: user.role, permissions: await this.permissions.forRole(user.role) };
+    const permissions = { ...(await this.permissions.forRole(user.role)) };
+    const { tenant } = currentTenant();
+    if (tenant) {
+      // Same rules as AdminPolicy, so the console only shows what will work here.
+      delete permissions.tenants;
+      if (tenant.features.messaging === false || (user.role === 'moderator' && tenant.messaging.moderators === false)) delete permissions.messaging;
+    }
+    return {
+      role: user.role,
+      permissions,
+      tenant: tenant ? { code: tenant.code, name: tenant.name, appName: tenant.branding.appName, primaryColor: tenant.branding.primaryColor ?? null, status: tenant.status } : null,
+    };
   }
 
   @Get('matrix')

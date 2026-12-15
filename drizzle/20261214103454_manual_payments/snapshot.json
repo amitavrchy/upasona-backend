@@ -1,0 +1,369 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eeb1c140-d373-44be-99f8-314517086ae8",
+  "prevIds": [
+    "62a8ff71-1fbc-40e9-a3be-95989608a609"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "method"
+      ],
+      "writes": [
+        "s|col|public.donations.method",
+        "n|col|public.donations.method",
+        "e|col|public.donations.method"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "transaction_id"
+      ],
+      "writes": [
+        "s|col|public.donations.transaction_id",
+        "n|col|public.donations.transaction_id",
+        "e|col|public.donations.transaction_id"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "payer_account"
+      ],
+      "writes": [
+        "s|col|public.donations.payer_account",
+        "n|col|public.donations.payer_account",
+        "e|col|public.donations.payer_account"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "paid_on"
+      ],
+      "writes": [
+        "s|col|public.donations.paid_on",
+        "n|col|public.donations.paid_on",
+        "e|col|public.donations.paid_on"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "reviewed_by"
+      ],
+      "writes": [
+        "s|col|public.donations.reviewed_by",
+        "n|col|public.donations.reviewed_by",
+        "e|col|public.donations.reviewed_by"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "reviewed_at"
+      ],
+      "writes": [
+        "s|col|public.donations.reviewed_at",
+        "n|col|public.donations.reviewed_at",
+        "e|col|public.donations.reviewed_at"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "review_note"
+      ],
+      "writes": [
+        "s|col|public.donations.review_note",
+        "n|col|public.donations.review_note",
+        "e|col|public.donations.review_note"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "gateway"
+      ],
+      "writes": [
+        "s|colprop|public.donations.gateway.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|col|public.donations.gateway"
+      ],
+      "sqlHash": "4ba919cbb4c3b237"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "donations",
+        "donations_trx_unique"
+      ],
+      "writes": [
+        "s|idx|public.donations_trx_unique",
+        "n|idx|public.donations_trx_unique",
+        "e|idx|public.donations_trx_unique",
+        "n|rel|public.donations_trx_unique"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|col|public.donations.method"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "donations"
+      ],
+      "writes": [
+        "s|fk|public.donations.donations_reviewed_by_users_id_fkey",
+        "n|fk|public.donations.donations_reviewed_by_users_id_fkey",
+        "e|fk|public.donations.donations_reviewed_by_users_id_fkey",
+        "n|con|public.donations.donations_reviewed_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.donations.reviewed_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "method",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "transaction_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "payer_account",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "paid_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "reviewed_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "reviewed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "review_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "donations_trx_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"transaction_id\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"transaction_id\" is not null and \"status\" <> 'failed'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "donations_reviewed_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reviewed_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"donations\",\"gateway\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

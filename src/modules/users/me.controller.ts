@@ -67,7 +67,7 @@ export class MeController {
   @Patch()
   async update(@Body({ schema: profileSchema }) body: z.infer<typeof profileSchema>, @CurrentUser() user: AuthUser) {
     if (body.email) await this.repo.assertEmailFree(body.email, user.id);
-    if (body.avatarKey && !body.avatarKey.startsWith(`avatars/${user.id}/`)) delete body.avatarKey;
+    if (body.avatarKey && !body.avatarKey.startsWith(this.media.ownKey(`avatars/${user.id}/`))) delete body.avatarKey;
     const [row] = await this.db
       .update(users)
       .set({ ...body, ...(body.email ? { emailVerified: false } : {}) })
@@ -84,7 +84,7 @@ export class MeController {
     @CurrentUser() user: AuthUser,
   ) {
     const ext = body.contentType.split('/')[1];
-    const key = `avatars/${user.id}/${Date.now()}.${ext}`;
+    const key = this.media.ownKey(`avatars/${user.id}/${Date.now()}.${ext}`);
     return { key, upload: await this.media.signedUploadFor(key, body.contentType, body.size) };
   }
 

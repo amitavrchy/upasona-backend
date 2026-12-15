@@ -14,7 +14,6 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logLevels: ['log', 'warn', 'error', 'fatal'],
     redact: ['password', 'authorization', 'refreshToken', 'accessToken', 'code', 'idToken'],
   }),
-  rawBody: true, // payment webhooks verify signatures over the raw body
 });
 
 app.set('trust proxy', 1);

@@ -166,7 +166,7 @@ export class SanskritService implements OnModuleInit {
   async answer(userId: string, exerciseId: string, answer: unknown, recordingKey?: string) {
     const e = await this.exercise(exerciseId);
     if (!e.lessonId) throw new BadRequestException('Test exercises are answered through the test');
-    if (recordingKey && !recordingKey.startsWith(`users/${userId}/recordings/`)) throw new BadRequestException('Not your recording');
+    if (recordingKey && !recordingKey.startsWith(this.media.ownKey(`users/${userId}/recordings/`))) throw new BadRequestException('Not your recording');
     const result = checkAnswer(e.type, e.data, answer);
     await this.db.insert(sanskritAttempts).values({ userId, exerciseId, correct: result.correct, score: result.score, answer: answer ?? null, recordingKey: recordingKey ?? null });
     if (e.type === 'flashcard') await this.review(userId, `ex:${e.id}`, Math.round(result.score / 20));
@@ -274,7 +274,7 @@ export class SanskritService implements OnModuleInit {
     const issuedAt = new Date();
     const verifyUrl = `${this.config.get('PUBLIC_WEB_URL').replace(/\/$/, '')}/certificates/${code}`;
     const pdf = await certificatePdf({ name: name || 'Upasona learner', title, score, code, issuedAt, verifyUrl });
-    const pdfKey = `users/${userId}/certificates/${code}.pdf`;
+    const pdfKey = this.media.ownKey(`users/${userId}/certificates/${code}.pdf`);
     await this.media.putBuffer(pdfKey, pdf, 'application/pdf');
     const [row] = await this.db
       .insert(sanskritCertificates)
@@ -425,7 +425,7 @@ export class SanskritService implements OnModuleInit {
   /** Signed upload for a pronunciation recording, in the user's own folder. */
   async recordingUpload(userId: string, contentType: string, size: number) {
     const ext = contentType.split('/')[1].replace('mpeg', 'mp3');
-    const key = `users/${userId}/recordings/${randomUUID()}.${ext}`;
+    const key = this.media.ownKey(`users/${userId}/recordings/${randomUUID()}.${ext}`);
     return { key, upload: await this.media.signedUploadFor(key, contentType, size) };
   }
 

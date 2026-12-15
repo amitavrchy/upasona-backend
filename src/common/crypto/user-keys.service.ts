@@ -4,6 +4,10 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
 import { CryptoService } from './crypto.service.js';
+import { currentTenant } from '../tenancy/tenant-context.js';
+
+/** Keys are per schema: an id is looked up only in the app it belongs to. */
+const cacheKey = (userId: string) => `${currentTenant().schema ?? 'public'}:${userId}`;
 
 /** Encrypts and decrypts a user's private data with that user's data key. */
 @Injectable()
@@ -25,11 +29,11 @@ export class UserKeysService {
   }
 
   forget(userId: string) {
-    this.cache.delete(userId);
+    this.cache.delete(cacheKey(userId));
   }
 
   private async dataKey(userId: string): Promise<Buffer> {
-    const hit = this.cache.get(userId);
+    const hit = this.cache.get(cacheKey(userId));
     if (hit && Date.now() - hit.at < UserKeysService.TTL_MS) return hit.key;
 
     let [row] = await this.db.select({ wrapped: users.dataKeyWrapped }).from(users).where(eq(users.id, userId));
@@ -43,7 +47,7 @@ export class UserKeysService {
       [row] = await this.db.select({ wrapped: users.dataKeyWrapped }).from(users).where(eq(users.id, userId));
     }
     const key = this.crypto.unwrapDataKey(row.wrapped!);
-    this.cache.set(userId, { key, at: Date.now() });
+    this.cache.set(cacheKey(userId), { key, at: Date.now() });
     return key;
   }
 }

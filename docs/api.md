@@ -45,7 +45,7 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Kids (3.13) | `/kids/stories`, story quiz, parental gate (challenge, PIN), `/me/kids/progress`, `/me/kids/settings` | stories |
 | Temples (3.14) | `/temples/nearby`, `/temples/map`, `/temples`, `/me/temples/favorites`, `/me/temples/submissions` | temples, submissions (approve, reject) |
 | Pandits (3.14) | `/pandits`, availability, `POST /pandits/{id}/bookings`, `/me/pandit-bookings` (cancel, review); the pandit's own `/me/pandit/bookings/{id}/accept\|decline\|cancel\|complete` | pandits, bookings, reviews, link a user account |
-| Donations (3.14) | `/donations/campaigns`, `/donations/gateways`, `POST /donations`, status, receipt PDF, Razorpay verify, `/me/donations`; gateway webhooks `/donations/webhooks/{gateway}` and returns `/donations/return/{gateway}/{id}` | campaigns, donations, report (JSON or CSV), refund, reconcile |
+| Donations (3.14) | `/donations/campaigns`, `/donations/payment-options`, `POST /donations` (method + transaction ID), status, receipt PDF, `/me/donations` | campaigns, donations (review queue), verify, reject, report (JSON or CSV), refund |
 | Events (3.14) | `/events`, `/events/{id}/ics`, `PUT\|DELETE /events/{id}/rsvp`, `/me/events` | events, cancel, attendees |
 | Forum (3.14) | `/forum/categories`, posts, answers, accept, vote, report | moderation queue, reports, moderate, pin/lock, bans, categories, moderation terms |
 | Videos | `/videos` (category, tradition, tag, language, `q` search, cursor), `/videos/categories`, `/videos/{id}` (stream, embed, download URLs, related), `/me/videos/favorites` (synced as `video_favorites`) | `/admin/videos` (upload or YouTube/Vimeo/HTTPS URL, workflow) |

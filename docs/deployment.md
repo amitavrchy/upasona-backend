@@ -26,11 +26,12 @@ docker run --rm --env-file prod.env upasona-backend:<tag> node dist/db/migrate.j
 - **Liveness:** `GET /health`.
 - **Readiness:** `GET /ready` checks the database and Redis.
 - **Shutdown:** the server drains connections on `SIGTERM`.
+- **Organisations:** the same migrate step also migrates every organisation's schema, so run it before rollout as usual. In a container whose `drizzle/` folder is not at the default place, set `MIGRATIONS_DIR`. Each organisation opens its own small connection pool (`TENANT_POOL_MAX`, default 4) on first use: budget replicas × (`DATABASE_POOL_MAX` + active organisations × `TENANT_POOL_MAX`) against the database's connection limit.
 - **Migrations:** add columns as nullable or with defaults, and backfill in a later release, so the old version keeps working during a rolling deploy.
 - **Seed:** `node dist/db/seed/seed.js` is for staging and demos only. It adds sample places, people and dates.
 
 ## Production environment
-Every variable is listed and validated in `src/config/env.ts`. The server refuses to start without the required ones. In production it also refuses to start with the example `JWT_SECRET` or `MASTER_KEY`, or with `OTP_DEV_CODE` or `PAYMENT_MOCK_BASE_URL` set.
+Every variable is listed and validated in `src/config/env.ts`. The server refuses to start without the required ones. In production it also refuses to start with the example `JWT_SECRET` or `MASTER_KEY`, or with `OTP_DEV_CODE` set.
 
 | Variable | Notes |
 |---|---|
@@ -43,20 +44,10 @@ Every variable is listed and validated in `src/config/env.ts`. The server refuse
 | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Every Android, iOS and web client ID, comma-separated |
 | `FIREBASE_SERVICE_ACCOUNT` | Service account JSON, raw or base64 |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Chatbot. `CHAT_MODEL` defaults to `claude-opus-5-5` |
-| `PAYMENT_MODE=live` and gateway keys | See below |
 | `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET` | Optional. Written by `npx @nestjs/observe link` |
 
-## Payment gateways
-Register these URLs with each gateway (replace the host):
-
-| Gateway | Webhook / IPN | Return |
-|---|---|---|
-| Stripe | `https://api.example.com/donations/webhooks/stripe` (events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`) | Set by the API per checkout |
-| Razorpay | `https://api.example.com/donations/webhooks/razorpay` (`payment.captured`, `order.paid`, `payment.failed`, `refund.processed`) | Client SDK, then `POST /donations/{id}/razorpay/verify` |
-| SSLCommerz | IPN `https://api.example.com/donations/webhooks/sslcommerz` | Set by the API per session |
-| bKash | Not used: the API executes and queries the payment on return | Set by the API per payment |
-
-`PAYMENT_RETURN_URL` is the client page the donor lands on after paying. Pending payments are reconciled with each gateway every 15 minutes.
+## Payments
+There is no payment gateway. Donors and members send money to the organisation's own accounts (bKash, Nagad, Rocket, Upay, bank) and enter the transaction ID in the app. Moderators, editors and Super Admins check it against the statement and verify or reject it (`payments` permission). Each app sets its accounts in the admin panel: `donations.paymentAccounts` (falls back to `membership.paymentAccounts`).
 
 ## Performance
 - **Target:** p95 under 300 ms for common reads.

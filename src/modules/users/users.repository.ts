@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { authIdentities, users } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
@@ -32,8 +32,10 @@ export class UsersRepository {
 
   async findAuthUser(id: string): Promise<AuthUser | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.id, id));
-    if (!row || row.disabled) return null;
+    const [found] = await this.db.select({ ...authColumns, platformStaff: users.platformStaff }).from(users).where(eq(users.id, id));
+    // Accounts once copied in from the main app (see platformCopiesSql) never sign in.
+    if (!found || found.disabled || found.platformStaff) return null;
+    const { platformStaff: _copy, ...row } = found;
     // Cheap activity tracking for DAU/MAU, at most once per minute per user.
     void this.db
       .update(users)
@@ -51,12 +53,12 @@ export class UsersRepository {
   }
 
   async findByEmail(email: string) {
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.email, email.toLowerCase()));
+    const [row] = await this.db.select(authColumns).from(users).where(and(eq(users.email, email.toLowerCase()), eq(users.platformStaff, false)));
     return row ?? null;
   }
 
   async findByPhone(phone: string) {
-    const [row] = await this.db.select(authColumns).from(users).where(eq(users.phone, phone));
+    const [row] = await this.db.select(authColumns).from(users).where(and(eq(users.phone, phone), eq(users.platformStaff, false)));
     return row ?? null;
   }
 
@@ -104,7 +106,7 @@ export class UsersRepository {
       .select(authColumns)
       .from(authIdentities)
       .innerJoin(users, eq(users.id, authIdentities.userId))
-      .where(sql`${authIdentities.provider} = ${provider} and ${authIdentities.subject} = ${subject}`);
+      .where(sql`${authIdentities.provider} = ${provider} and ${authIdentities.subject} = ${subject} and ${users.platformStaff} = false`);
     if (linked) return linked;
 
     const user = email

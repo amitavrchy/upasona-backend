@@ -1,5 +1,3 @@
-import { createHmac } from 'node:crypto';
-import { createServer, type IncomingMessage } from 'node:http';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { addDays, localDate } from '../src/common/time/dates.js';
@@ -12,52 +10,6 @@ import { createTestApp, publish, signUp, type TestContext } from './helpers.js';
 
 type User = Awaited<ReturnType<typeof signUp>>;
 
-/** Stands in for the four gateways' APIs (PAYMENT_MOCK_BASE_URL in vitest.config.e2e.ts). */
-function paymentMock() {
-  const sessions = new Map<string, { amount: number; currency: string }>();
-  let sslTran = '';
-  let n = 0;
-  const read = (req: IncomingMessage) => new Promise<string>((r) => {
-    let d = '';
-    req.on('data', (c: Buffer) => (d += c.toString()));
-    req.on('end', () => r(d));
-  });
-  const server = createServer(async (req, res) => {
-    const body = await read(req);
-    const url = new URL(req.url ?? '/', 'http://mock');
-    const send = (o: unknown, status = 200) => {
-      res.writeHead(status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(o));
-    };
-    const p = url.pathname;
-    if (p === '/stripe/v1/checkout/sessions' && req.method === 'POST') {
-      const f = new URLSearchParams(body);
-      const id = `cs_test_${++n}`;
-      sessions.set(id, { amount: Number(f.get('line_items[0][price_data][unit_amount]')), currency: String(f.get('line_items[0][price_data][currency]')) });
-      return send({ id, url: `https://checkout.stripe.test/${id}` });
-    }
-    if (p.startsWith('/stripe/v1/checkout/sessions/')) {
-      const id = p.split('/').pop()!;
-      const s = sessions.get(id);
-      return s ? send({ id, status: 'complete', payment_status: 'paid', amount_total: s.amount, currency: s.currency, payment_intent: `pi_${id}` }) : send({ error: 'no such session' }, 404);
-    }
-    if (p === '/razorpay/v1/orders') return send({ id: `order_${++n}` });
-    if (/^\/razorpay\/v1\/payments\/[^/]+\/refund$/.test(p)) return send({ id: 'rfnd_1' });
-    if (p === '/bkash/tokenized/checkout/token/grant') return req.headers.username === 'bk_user' ? send({ id_token: 'bk-token', expires_in: 3600 }) : send({ error: 'auth' }, 401);
-    if (p === '/bkash/tokenized/checkout/create') return req.headers.authorization === 'bk-token' ? send({ paymentID: 'BK-PAY-1', bkashURL: 'https://bkash.test/pay/BK-PAY-1', statusCode: '0000', statusMessage: 'Successful' }) : send({}, 401);
-    if (p === '/bkash/tokenized/checkout/execute') return send({ paymentID: JSON.parse(body).paymentID, trxID: 'TRX-1', transactionStatus: 'Completed', amount: '500.00', currency: 'BDT' });
-    if (p === '/sslcommerz/gwprocess/v4/api.php') {
-      sslTran = new URLSearchParams(body).get('tran_id') ?? '';
-      return send({ status: 'SUCCESS', GatewayPageURL: 'https://sslcommerz.test/pay', sessionkey: 'SK1' });
-    }
-    if (p === '/sslcommerz/validator/api/validationserverAPI.php') return send({ status: url.searchParams.get('val_id') === 'VAL-OK' ? 'VALID' : 'INVALID_TRANSACTION', tran_id: sslTran, amount: '1000.00', currency_type: 'BDT', bank_tran_id: 'BANK-1' });
-    send({ error: `unmocked ${p}` }, 404);
-  });
-  return { server, sessions };
-}
-
-const stripeSign = (payload: string, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${createHmac('sha256', 'whsec_upasona').update(`${t}.${payload}`).digest('hex')}`;
-
 describe('Community: temples, pandits, donations, events, forum, analytics (e2e)', () => {
   let ctx: TestContext;
   let admin: User;
@@ -66,13 +18,11 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
   let other: User;
   let third: User;
   let sourceId: string;
-  const mock = paymentMock();
   const meta = () => ({ sourceId, license: 'CC BY 4.0' });
   const notified = async (userId: string, category: string) =>
     (await ctx.db.select().from(notificationLog).where(and(eq(notificationLog.userId, userId), eq(notificationLog.category, category as never)))).map((r) => r.title);
 
   beforeAll(async () => {
-    await new Promise<void>((r) => mock.server.listen(45871, '127.0.0.1', r));
     ctx = await createTestApp();
     admin = await signUp(ctx, { role: 'super_admin' });
     moderator = await signUp(ctx, { role: 'moderator' });
@@ -83,7 +33,6 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
   });
   afterAll(async () => {
     await ctx.app.close();
-    await new Promise((r) => mock.server.close(r));
   });
 
   describe('temples', () => {
@@ -227,7 +176,7 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
     let campaignId: string;
     let bkashId: string;
 
-    it('lists open campaigns and the gateways for each currency', async () => {
+    it('lists open campaigns and where to send money', async () => {
       campaignId = await publish(ctx, admin, '/admin/donations/campaigns', {
         slug: 'temple-roof',
         title: { bn: 'মন্দিরের ছাদ সংস্কার', en: 'Temple roof repair' },
@@ -238,29 +187,45 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
         goalAmount: 10_000_000,
         ...meta(),
       });
-      const g = await ctx.http().get('/donations/gateways?currency=BDT').expect(200);
-      expect(g.body.map((x: { name: string }) => x.name)).toEqual(['bkash', 'sslcommerz', 'stripe']);
-      expect((await ctx.http().get('/donations/gateways?currency=INR').expect(200)).body.map((x: { name: string }) => x.name)).toEqual(['razorpay', 'stripe']);
+      // No gateway: donors send money to the organisation's accounts. Until donation accounts are
+      // set, the membership ones (without cash) are shown.
+      await ctx.http().put('/admin/settings/membership.paymentAccounts').set(admin.auth).send({ value: [{ method: 'bkash', label: 'Temple bKash', account: '01700000000' }, { method: 'cash', label: 'Office', account: '' }] }).expect(200);
+      expect((await ctx.http().get('/donations/payment-options').expect(200)).body.accounts).toEqual([expect.objectContaining({ method: 'bkash', account: '01700000000' })]);
+      await ctx.http().put('/admin/settings/donations.paymentAccounts').set(admin.auth).send({ value: [{ method: 'cash', label: 'x', account: '' }] }).expect(400);
+      await ctx.http().put('/admin/settings/donations.paymentAccounts').set(admin.auth).send({ value: [{ method: 'nagad', label: 'Relief fund Nagad', account: '01800000000', accountType: 'personal' }] }).expect(200);
+      const options = await ctx.http().get('/donations/payment-options').expect(200);
+      expect(options.body.accounts).toEqual([expect.objectContaining({ method: 'nagad', label: 'Relief fund Nagad' })]);
+      expect(options.body.methods).toEqual(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'other']);
+      await ctx.http().put('/admin/settings/membership.paymentAccounts').set(admin.auth).send({ value: [] }).expect(200);
       const list = await ctx.http().get('/donations/campaigns').expect(200);
       expect(list.body[0]).toMatchObject({ slug: 'temple-roof', raised: 0, progress: 0 });
     });
 
-    it('bKash: create (idempotent) → donor approves → execute → receipt', async () => {
-      const body = { campaignId, amount: 50_000, currency: 'BDT', gateway: 'bkash' };
+    it('a donor reports a bKash transfer; a moderator checks it and the receipt is issued', async () => {
+      const body = { campaignId, amount: 50_000, currency: 'BDT', method: 'bkash', transactionId: 'BK8X2LQ91A', payerAccount: '01711111111' };
       await ctx.http().post('/donations').set(user.auth).send({ ...body, amount: 500 }).expect(400); // below minimum
+      await ctx.http().post('/donations').set(user.auth).send({ ...body, transactionId: undefined }).expect(400);
+      await ctx.http().post('/donations').set(user.auth).send({ ...body, paidOn: '2999-01-01' }).expect(400);
       const first = await ctx.http().post('/donations').set(user.auth).set('Idempotency-Key', 'k-1').send(body).expect(201);
-      expect(first.body).toMatchObject({ status: 'pending', redirectUrl: 'https://bkash.test/pay/BK-PAY-1' });
+      expect(first.body).toMatchObject({ status: 'pending', method: 'bkash', transactionId: 'BK8X2LQ91A' });
       bkashId = first.body.donationId;
       expect((await ctx.http().post('/donations').set(user.auth).set('Idempotency-Key', 'k-1').send(body).expect(201)).body.donationId).toBe(bkashId);
+      // The same transaction can't be claimed twice (any case).
+      await ctx.http().post('/donations').set(other.auth).send({ ...body, transactionId: 'bk8x2lq91a' }).expect(409);
+      expect((await ctx.http().get('/donations/campaigns/temple-roof').expect(200)).body).toMatchObject({ raised: 0 });
 
-      const back = await ctx.http().get(`/donations/return/bkash/${bkashId}?paymentID=BK-PAY-1&status=success`).expect(303);
-      const target = new URL(back.headers.location as string);
-      expect(target.searchParams.get('status')).toBe('succeeded');
+      // Moderators see the queue and check it; donors and content reviewers can't.
+      const queue = await ctx.http().get('/admin/donations?status=pending').set(moderator.auth).expect(200);
+      expect(queue.body).toEqual([expect.objectContaining({ id: bkashId, transactionId: 'BK8X2LQ91A', payerAccount: '01711111111', campaignTitle: expect.objectContaining({ en: 'Temple roof repair' }) })]);
+      await ctx.http().post(`/admin/donations/${bkashId}/verify`).set(user.auth).send({}).expect(403);
+      const verified = await ctx.http().post(`/admin/donations/${bkashId}/verify`).set(moderator.auth).send({ note: 'In the statement' }).expect(200);
+      expect(verified.body).toMatchObject({ status: 'succeeded', amount: 50_000, reviewNote: 'In the statement' });
+      expect(verified.body.receiptNo).toMatch(/^UPS-\d{4}-\d{6}$/);
+      await ctx.http().post(`/admin/donations/${bkashId}/verify`).set(moderator.auth).send({}).expect(409);
+
       const status = await ctx.http().get(`/donations/${bkashId}`).set(user.auth).expect(200);
-      expect(status.body).toMatchObject({ status: 'succeeded', amount: 50_000 });
-      expect(status.body.receiptNo).toMatch(/^UPS-\d{4}-\d{6}$/);
-
-      const pdf = await ctx.http().get(`/donations/${bkashId}/receipt?token=${target.searchParams.get('token')}`).buffer(true).expect(200);
+      expect(status.body).toMatchObject({ status: 'succeeded', amount: 50_000, reason: null });
+      const pdf = await ctx.http().get(`/donations/${bkashId}/receipt?token=${first.body.accessToken}`).buffer(true).expect(200);
       expect(pdf.headers['content-type']).toBe('application/pdf');
       expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
       await ctx.http().get(`/donations/${bkashId}/receipt?token=wrong`).expect(404);
@@ -268,69 +233,45 @@ describe('Community: temples, pandits, donations, events, forum, analytics (e2e)
       expect((await ctx.http().get('/donations/campaigns/temple-roof').expect(200)).body).toMatchObject({ raised: 50_000, donors: 1 });
     });
 
-    it('Stripe (guest): signed webhooks only, applied once, amounts checked', async () => {
-      await ctx.http().post('/donations').send({ campaignId, amount: 2500, currency: 'USD', gateway: 'stripe' }).expect(400); // guests need name + contact
-      const d = await ctx.http().post('/donations').send({ campaignId, amount: 2500, currency: 'USD', gateway: 'stripe', donorName: 'A Friend', donorEmail: 'friend@example.org', anonymous: true }).expect(201);
-      const sessionId = new URL(d.body.redirectUrl).pathname.slice(1);
-      const event = (id: string, amount: number) => JSON.stringify({ id, type: 'checkout.session.completed', data: { object: { id: sessionId, client_reference_id: d.body.donationId, payment_status: 'paid', amount_total: amount, currency: 'usd', payment_intent: 'pi_guest' } } });
-      const payload = event('evt_1', 2500);
-      await ctx.http().post('/donations/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', 't=1,v1=00').send(payload).expect(403);
-      await ctx.http().post('/donations/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', stripeSign(payload, Math.floor(Date.now() / 1000) - 3600)).send(payload).expect(403); // stale
-      await ctx.http().post('/donations/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', stripeSign(payload)).send(payload).expect(200);
-      await ctx.http().post('/donations/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', stripeSign(payload)).send(payload).expect(200); // retry
-      const st = await ctx.http().get(`/donations/${d.body.donationId}?token=${d.body.accessToken}`).expect(200);
-      expect(st.body.status).toBe('succeeded');
+    it('a guest donation that does not match is rejected with a reason, then sent again and received short', async () => {
+      const body = { campaignId, amount: 2500, currency: 'USD', method: 'bank', transactionId: 'FT-20261214-77' };
+      await ctx.http().post('/donations').send(body).expect(400); // guests need name + contact
+      const d = await ctx.http().post('/donations').send({ ...body, donorName: 'A Friend', donorEmail: 'friend@example.org', anonymous: true }).expect(201);
       await ctx.http().get(`/donations/${d.body.donationId}`).expect(404);
+      await ctx.http().post(`/admin/donations/${d.body.donationId}/reject`).set(moderator.auth).send({ reason: 'x' }).expect(400);
+      await ctx.http().post(`/admin/donations/${d.body.donationId}/reject`).set(moderator.auth).send({ reason: 'Not in the bank statement' }).expect(200);
+      const st = await ctx.http().get(`/donations/${d.body.donationId}?token=${d.body.accessToken}`).expect(200);
+      expect(st.body).toMatchObject({ status: 'failed', reason: 'Not in the bank statement' });
+      await ctx.http().get(`/donations/${d.body.donationId}/receipt?token=${d.body.accessToken}`).expect(409);
 
-      const m = await ctx.http().post('/donations').send({ campaignId, amount: 9900, currency: 'USD', gateway: 'stripe', donorName: 'Bina', donorEmail: 'b@example.org' }).expect(201);
-      const mSession = new URL(m.body.redirectUrl).pathname.slice(1);
-      const wrong = JSON.stringify({ id: 'evt_2', type: 'checkout.session.completed', data: { object: { id: mSession, client_reference_id: m.body.donationId, payment_status: 'paid', amount_total: 100, currency: 'usd' } } });
-      await ctx.http().post('/donations/webhooks/stripe').set('Content-Type', 'application/json').set('Stripe-Signature', stripeSign(wrong)).send(wrong).expect(200);
-      expect((await ctx.http().get(`/donations/${m.body.donationId}?token=${m.body.accessToken}`).expect(200)).body.status).toBe('failed');
-
-      // A stuck payment is reconciled with the gateway.
-      const s = await ctx.http().post('/donations').send({ campaignId, amount: 1500, currency: 'USD', gateway: 'stripe', donorName: 'Chandra', donorEmail: 'c@example.org' }).expect(201);
-      expect((await ctx.http().post(`/admin/donations/${s.body.donationId}/reconcile`).set(admin.auth).expect(200)).body.status).toBe('succeeded');
+      // A rejected transaction may be corrected and sent again; staff record what actually arrived.
+      const again = await ctx.http().post('/donations').send({ ...body, donorName: 'A Friend', donorPhone: '+8801712345678' }).expect(201);
+      const ok = await ctx.http().post(`/admin/donations/${again.body.donationId}/verify`).set(moderator.auth).send({ amount: 2000 }).expect(200);
+      expect(ok.body).toMatchObject({ status: 'succeeded', amount: 2000 });
     });
 
-    it('SSLCommerz: IPN confirmed by the validation API', async () => {
-      const d = await ctx.http().post('/donations').set(other.auth).send({ campaignId, amount: 100_000, currency: 'BDT', gateway: 'sslcommerz' }).expect(201);
-      expect(d.body.redirectUrl).toBe('https://sslcommerz.test/pay');
-      await ctx.http().post('/donations/webhooks/sslcommerz').type('form').send({ tran_id: d.body.donationId, val_id: 'VAL-BAD', status: 'VALID' }).expect(200);
-      expect((await ctx.http().get(`/donations/${d.body.donationId}`).set(other.auth).expect(200)).body.status).toBe('failed');
-      const d2 = await ctx.http().post('/donations').set(other.auth).send({ campaignId, amount: 100_000, currency: 'BDT', gateway: 'sslcommerz' }).expect(201);
-      await ctx.http().post('/donations/webhooks/sslcommerz').type('form').send({ tran_id: d2.body.donationId, val_id: 'VAL-OK', status: 'VALID' }).expect(200);
-      expect((await ctx.http().get(`/donations/${d2.body.donationId}`).set(other.auth).expect(200)).body.status).toBe('succeeded');
+    it('refunds are recorded by donations staff, not by moderators', async () => {
+      const d = await ctx.http().post('/donations').set(third.auth).send({ campaignId, amount: 50_000, currency: 'INR', method: 'other', transactionId: 'UPI-445566' }).expect(201);
+      await ctx.http().post(`/admin/donations/${d.body.donationId}/refund`).set(admin.auth).send({}).expect(409); // not received yet
+      await ctx.http().post(`/admin/donations/${d.body.donationId}/verify`).set(admin.auth).send({}).expect(200);
+      await ctx.http().post(`/admin/donations/${d.body.donationId}/refund`).set(moderator.auth).send({}).expect(403);
+      expect((await ctx.http().post(`/admin/donations/${d.body.donationId}/refund`).set(admin.auth).send({ note: 'Given back in cash' }).expect(200)).body.status).toBe('refunded');
     });
 
-    it('Razorpay: SDK checkout verified by signature, then refunded', async () => {
-      const d = await ctx.http().post('/donations').set(third.auth).send({ campaignId, amount: 50_000, currency: 'INR', gateway: 'razorpay' }).expect(201);
-      expect(d.body.redirectUrl).toBeNull();
-      const orderId = d.body.clientData.orderId as string;
-      expect(d.body.clientData).toMatchObject({ keyId: 'rzp_test_upasona', amount: 50_000, currency: 'INR' });
-      await ctx.http().post(`/donations/${d.body.donationId}/razorpay/verify`).set(third.auth).send({ razorpay_order_id: orderId, razorpay_payment_id: 'pay_1', razorpay_signature: 'ab'.repeat(32) }).expect(400);
-      const signature = createHmac('sha256', 'rzp_secret_upasona').update(`${orderId}|pay_1`).digest('hex');
-      const ok = await ctx.http().post(`/donations/${d.body.donationId}/razorpay/verify`).set(third.auth).send({ razorpay_order_id: orderId, razorpay_payment_id: 'pay_1', razorpay_signature: signature }).expect(200);
-      expect(ok.body.status).toBe('succeeded');
-      expect((await ctx.http().post(`/admin/donations/${d.body.donationId}/refund`).set(admin.auth).send({}).expect(200)).body.status).toBe('refunded');
-      // bKash refunds happen in its panel: record them manually.
-      await ctx.http().post(`/admin/donations/${bkashId}/refund`).set(admin.auth).send({}).expect(400);
-    });
-
-    it('reports totals by gateway (JSON and CSV) for donations staff only', async () => {
+    it('reports totals by payment method (JSON and CSV) for donations staff only', async () => {
       const from = new Date(Date.now() - 86_400_000).toISOString();
       const to = new Date(Date.now() + 86_400_000).toISOString();
-      const r = await ctx.http().get(`/admin/donations/report?from=${from}&to=${to}&groupBy=gateway`).set(admin.auth).expect(200);
+      const r = await ctx.http().get(`/admin/donations/report?from=${from}&to=${to}&groupBy=method`).set(admin.auth).expect(200);
       expect(r.body.rows).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ key: 'bkash', currency: 'BDT', count: 1, amount: 50_000 }),
-          expect.objectContaining({ key: 'stripe', currency: 'USD', count: 2, amount: 4000 }),
-          expect.objectContaining({ key: 'razorpay', currency: 'INR', count: 0, refundedCount: 1, refundedAmount: 50_000 }),
+          expect.objectContaining({ key: 'bank', currency: 'USD', count: 1, amount: 2000 }),
+          expect.objectContaining({ key: 'other', currency: 'INR', count: 0, refundedCount: 1, refundedAmount: 50_000 }),
         ]),
       );
       const csv = await ctx.http().get(`/admin/donations/report?from=${from}&to=${to}&groupBy=currency&format=csv`).set(admin.auth).expect(200);
       expect(csv.text.split('\n')[0]).toBe('currency,currency,count,amount,refunded_count,refunded_amount');
-      expect(csv.text).toContain('BDT,BDT,2,1500.00,0,0.00');
+      expect(csv.text).toContain('BDT,BDT,1,500.00,0,0.00');
       await ctx.http().get(`/admin/donations/report?from=${from}&to=${to}`).set(moderator.auth).expect(403);
       expect((await ctx.http().get('/me/donations').set(user.auth).expect(200)).body[0]).toMatchObject({ status: 'succeeded', campaignTitle: { en: 'Temple roof repair' } });
     });

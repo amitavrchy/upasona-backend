@@ -67,6 +67,14 @@ describe('upasona logic', () => {
     expect(plan([])).toEqual([]);
   });
 
+  it('rings the pre-reminder as early as the person chose', () => {
+    const now = Date.parse('2026-12-10T20:00:00Z');
+    const schedule = [{ date: '2026-12-11', slot: 'morning' as const, time: '05:30', windowMinutes: 60, startsAtEpoch: Date.parse('2026-12-10T23:30:00Z') / 1000 }];
+    const morning = { ...DEFAULT_SLOT_PREFS, offsetMinutes: -60, preReminderMinutes: 45 };
+    const plan = planReminders({ userId: 'u', settings: { morning, evening: DEFAULT_SLOT_PREFS, missedNudge: false }, schedule, done: new Set(), preMinutes: 10, nudgeDelayMinutes: 90 }, now);
+    expect(plan.map((p) => `${p.kind}@${p.fireAt.toISOString()}`).sort()).toEqual(['alarm@2026-12-10T22:30:00.000Z', 'pre@2026-12-10T21:45:00.000Z']);
+  });
+
   it('validates a timetable', () => {
     const issues = validateRows(
       [

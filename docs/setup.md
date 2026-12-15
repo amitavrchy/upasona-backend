@@ -31,7 +31,6 @@ The defaults are enough to run everything locally. The optional keys are:
 | Push notifications | `FIREBASE_SERVICE_ACCOUNT` | Pushes are logged, not sent. |
 | SMS OTP | `SMS_PROVIDER=http`, `SMS_HTTP_URL`, `SMS_HTTP_TOKEN` | SMS codes are printed to the console. |
 | Google and Apple sign-in | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Those sign-in routes reject tokens. |
-| Donations | `STRIPE_*`, `RAZORPAY_*`, `SSLCOMMERZ_*`, `BKASH_*` (sandbox keys, `PAYMENT_MODE=sandbox`) | That gateway is not offered. |
 | Seed admin | `SEED_ADMIN_EMAIL` | `admin@upasona.local` is used. |
 
 ## 3. Migrate, seed, run
@@ -65,7 +64,7 @@ pnpm test             # unit tests
 pnpm test:e2e         # end-to-end against upasona_test + Redis DB 1 (migrations applied automatically)
 pnpm lint && pnpm typecheck
 ```
-The e2e suite needs the Postgres and Redis containers from step 1. Payment gateways are replaced by a local mock server. The chatbot uses a scripted answerer and local embeddings, so no keys are needed.
+The e2e suite needs the Postgres and Redis containers from step 1. The chatbot uses a scripted answerer and local embeddings, so no keys are needed.
 
 ## Useful commands
 | Command | Purpose |

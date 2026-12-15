@@ -1,12 +1,20 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, jsonb, pgSequence, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, integer, jsonb, pgSequence, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, localized, table, timestamps } from '../../db/columns.js';
 import { contentColumns } from '../../db/content-columns.js';
 import { users } from '../../db/core.schema.js';
 import { temples } from '../temples/temples.schema.js';
 
+/** Online gateways donations once went through; kept only to read old rows. */
 export const GATEWAYS = ['bkash', 'sslcommerz', 'stripe', 'razorpay'] as const;
 export type GatewayName = (typeof GATEWAYS)[number];
+/**
+ * How a donor paid: they send money to one of the organisation's accounts (mobile wallet or bank)
+ * and give the transaction ID; staff check it against the statement. No payment gateway.
+ */
+export const DONATION_METHODS = ['bkash', 'nagad', 'rocket', 'upay', 'bank', 'other'] as const;
+export type DonationMethod = (typeof DONATION_METHODS)[number];
+/** pending = sent in, waiting for staff; succeeded = verified; failed = rejected by staff. */
 export const DONATION_STATUS = ['pending', 'succeeded', 'failed', 'cancelled', 'refunded'] as const;
 export type DonationStatus = (typeof DONATION_STATUS)[number];
 
@@ -43,7 +51,18 @@ export const donations = table(
     userId: uuid().references(() => users.id, { onDelete: 'set null' }),
     amount: bigint({ mode: 'number' }).notNull(),
     currency: text().notNull(),
-    gateway: text().$type<GatewayName>().notNull(),
+    method: text().$type<DonationMethod>(),
+    /** The wallet / bank transaction ID the donor gave. */
+    transactionId: text(),
+    /** The donor's wallet or account number, as they typed it (helps matching a statement). */
+    payerAccount: text(),
+    paidOn: date({ mode: 'string' }),
+    reviewedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp({ withTimezone: true }),
+    /** Staff note on verifying, or the reason it was rejected. */
+    reviewNote: text(),
+    /** Old gateway donations only. */
+    gateway: text().$type<GatewayName>(),
     status: text().$type<DonationStatus>().notNull().default('pending'),
     /** Checkout session / order / payment id at the gateway. */
     gatewayRef: text(),
@@ -68,10 +87,14 @@ export const donations = table(
     index().on(t.campaignId, t.status),
     index().on(t.userId, t.createdAt),
     index().on(t.status, t.createdAt),
+    // One live claim per transaction: a rejected one may be corrected and sent again.
+    uniqueIndex('donations_trx_unique')
+      .on(t.method, sql`lower(${t.transactionId})`)
+      .where(sql`${t.transactionId} is not null and ${t.status} <> 'failed'`),
   ],
 );
 
-/** Every verified gateway event once (webhook retries and duplicate callbacks are no-ops). */
+/** Old gateway events (webhooks), kept for the record: every verified gateway event once (webhook retries and duplicate callbacks are no-ops). */
 export const donationEvents = table(
   'donation_events',
   {
@@ -85,4 +108,38 @@ export const donationEvents = table(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.gateway, t.eventId), index().on(t.donationId)],
+);
+
+/** Who an appeal goes to: every user, active members, or members of some membership types. */
+export const APPEAL_AUDIENCE = ['all', 'members', 'tiers'] as const;
+export type AppealAudience = (typeof APPEAL_AUDIENCE)[number];
+export const APPEAL_STATUS = ['draft', 'scheduled', 'sending', 'sent', 'cancelled'] as const;
+export type AppealStatus = (typeof APPEAL_STATUS)[number];
+
+/**
+ * A request for donations with its context (why, for what, by when), sent as a push
+ * notification and shown in the app. It may point at a campaign people can give to online.
+ */
+export const donationAppeals = table(
+  'donation_appeals',
+  {
+    id: id(),
+    campaignId: uuid().references(() => donationCampaigns.id, { onDelete: 'set null' }),
+    title: localized().notNull(),
+    /** The context: why the money is needed and what it will do. */
+    message: localized().notNull(),
+    audience: text().$type<AppealAudience>().notNull().default('members'),
+    tierIds: uuid().array().notNull().default(sql`'{}'::uuid[]`),
+    /** A suggested amount in minor units (shown, never enforced). */
+    suggestedAmount: bigint({ mode: 'number' }),
+    currency: text().notNull().default('BDT'),
+    /** Last day to give, if there is one. */
+    deadline: timestamp({ withTimezone: true }),
+    status: text().$type<AppealStatus>().notNull().default('draft'),
+    scheduledAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    recipients: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index().on(t.status, t.scheduledAt), index().on(t.sentAt)],
 );

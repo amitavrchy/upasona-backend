@@ -17,7 +17,7 @@ Each user feature (F1-F16) compared with `docs/api.md`, `docs/openapi.json` and 
 | F11 | Baby names | Covered | filters (letter, gender, nakshatra, rashi), meta, share links, favorites. |
 | F12 | Quiz + gamification | Covered | categories, topics, daily, start/submit, history, XP, badges, leaderboards (quiz and Sanskrit only). |
 | F13 | Kids | Covered | stories, story quiz, parental gate (challenge, PIN), progress, settings. |
-| F14 | Community | Covered | temples (nearby, map, submissions), pandits (availability, bookings, reviews), donations (4 gateways, receipts), events (RSVP, ICS), forum. |
+| F14 | Community | Covered | temples (nearby, map, submissions), pandits (availability, bookings, reviews), donations (transaction IDs checked by staff, receipts), events (RSVP, ICS), forum. |
 | F15 | Admin panel / media | **Gap** | No video content type for a video library (talks, guided practice). Added in P1.2 (`/videos`, `/admin/videos`). |
 | F16 | Extras (Hindi, offline, dark mode, sync) | Mostly covered | Locale resolution accepts `hi` (`?lang=`, Accept-Language, saved user locale); the server message catalog has a full `hi` section. P1.3 adds a test that `hi` (and `en`) carry every `bn` key and e2e tests for `Accept-Language: hi`. Offline: see P1.5. Dark mode is client-only. |
 

@@ -1,17 +1,19 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DrizzleModule } from '@nestjs/drizzle';
-import type { Env } from '../config/env.js';
-import { createDatabase } from './database.js';
+import { DbRouter } from '../common/tenancy/db-router.js';
+import { TenancyCoreModule } from '../common/tenancy/tenancy-core.module.js';
 
+/**
+ * The injected database is DbRouter's proxy: the main app's database outside a tenant, the
+ * tenant's schema inside one. DbRouter owns and closes the pools.
+ */
 @Module({
   imports: [
+    TenancyCoreModule,
     DrizzleModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => {
-        const { db } = createDatabase(config.get('DATABASE_URL'), config.get('DATABASE_POOL_MAX'));
-        return { db };
-      },
+      imports: [TenancyCoreModule],
+      inject: [DbRouter],
+      useFactory: (router: DbRouter) => ({ db: router.proxy, autoCloseConnection: false }),
     }),
   ],
 })

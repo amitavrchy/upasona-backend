@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Module, Param, Post, Query, Req, Res, type OnModuleInit, type RawBodyRequest } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Module, Param, Post, Query, Res, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { createAdminCrudController, uuidParam } from '../../common/content/admin-crud.factory.js';
 import { ReqLocale } from '../../common/http/locale.decorator.js';
@@ -13,8 +13,9 @@ import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
-import { SUPPORTED_CURRENCIES } from './donations.gateways.js';
-import { DONATION_STATUS, GATEWAYS, donationCampaigns, type DonationStatus, type GatewayName } from './donations.schema.js';
+import { SUPPORTED_CURRENCIES } from './donations.money.js';
+import { DonationAppealsService } from './donations.appeals.js';
+import { APPEAL_AUDIENCE, DONATION_METHODS, DONATION_STATUS, donationAppeals, donationCampaigns, type AppealAudience, type DonationMethod, type DonationStatus } from './donations.schema.js';
 import { DonationsService, type CreateDonation } from './donations.service.js';
 
 const currency = z.enum(SUPPORTED_CURRENCIES as [string, ...string[]]);
@@ -53,11 +54,92 @@ const CampaignsAdmin = createAdminCrudController({
   searchColumns: () => [donationCampaigns.slug, donationCampaigns.title],
 });
 
+const appealBase = z.object({
+  campaignId: z.uuid().nullable().optional(),
+  title: localizedText,
+  /** The context: why the money is needed, what it will do. */
+  message: localizedText,
+  audience: z.enum(APPEAL_AUDIENCE).default('members'),
+  tierIds: z.array(z.uuid()).max(50).default([]),
+  suggestedAmount: z.number().int().positive().max(10_000_000_000).nullable().optional(),
+  currency: currency.default('BDT'),
+  deadline: z.coerce.date().nullable().optional(),
+});
+const appealTiers = (a: { audience?: AppealAudience; tierIds?: string[] }, ctx: z.RefinementCtx) => {
+  if (a.audience === 'tiers' && !a.tierIds?.length) ctx.addIssue({ code: 'custom', message: 'Choose at least one membership type', path: ['tierIds'] });
+};
+const appealGuard = rejectOutOfScope(['title', 'message']);
+
+const AppealsAdmin = createAdminCrudController({
+  path: 'donations/appeals',
+  module: 'donations',
+  entityType: 'donation_appeal',
+  table: donationAppeals,
+  create: appealBase.superRefine(appealGuard).superRefine(appealTiers),
+  update: appealBase.partial().superRefine(appealGuard).superRefine(appealTiers),
+  localizedFields: ['title', 'message'],
+  labelField: 'title',
+  searchColumns: () => [donationAppeals.title],
+});
+
+@ApiTags('admin:donations')
+@ApiBearerAuth()
+@Controller('admin/donations/appeals')
+export class AppealActionsController {
+  constructor(private readonly appeals: DonationAppealsService) {}
+
+  /** How many people an audience reaches. */
+  @Post('estimate')
+  @AdminAccess('donations', 'read')
+  @HttpCode(200)
+  estimate(@Body({ schema: z.object({ audience: z.enum(APPEAL_AUDIENCE), tierIds: z.array(z.uuid()).max(50).default([]) }) }) b: { audience: AppealAudience; tierIds: string[] }) {
+    return this.appeals.estimate(b.audience, b.tierIds);
+  }
+
+  /** Send the appeal as a push notification now, or at scheduledAt. */
+  @Post(':id/send')
+  @AdminAccess('donations', 'publish')
+  @HttpCode(200)
+  send(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ scheduledAt: z.coerce.date().nullable().optional() }) }) b: { scheduledAt?: Date | null }) {
+    return this.appeals.send(id, b.scheduledAt ?? null);
+  }
+
+  @Post(':id/cancel')
+  @AdminAccess('donations', 'publish')
+  @HttpCode(200)
+  cancel(@Param('id', { schema: uuidParam }) id: string) {
+    return this.appeals.cancel(id);
+  }
+}
+
+@ApiTags('donations')
+@Authenticate({ optional: true })
+@Can.Anyone()
+@Controller('donations/appeals')
+export class AppealsController {
+  constructor(private readonly appeals: DonationAppealsService) {}
+
+  /** Recent appeals for the caller (members also see members-only ones). */
+  @Get()
+  list(@CurrentUser() user: AuthUser | null) {
+    return this.appeals.list(user);
+  }
+
+  @Get(':id')
+  one(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser | null) {
+    return this.appeals.one(id, user);
+  }
+}
+
 const createSchema = z.object({
   campaignId: z.string().min(1).max(80),
   amount: z.number().int().positive().max(10_000_000_000),
   currency,
-  gateway: z.enum(GATEWAYS),
+  method: z.enum(DONATION_METHODS),
+  /** The transaction ID from the wallet or bank. */
+  transactionId: z.string().trim().min(4).max(60),
+  payerAccount: z.string().trim().max(60).optional(),
+  paidOn: z.iso.date().optional(),
   donorName: z.string().trim().min(2).max(120).optional(),
   donorEmail: z.email().optional(),
   donorPhone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/).optional(),
@@ -82,28 +164,10 @@ export class DonationsPublicController {
     return this.donations.campaign(id);
   }
 
-  /** Configured gateways for a currency (local wallets first). */
-  @Get('gateways')
-  gateways(@Query({ schema: z.object({ currency: currency.optional() }) }) q: { currency?: string }) {
-    return this.donations.available(q.currency);
-  }
-
-  /** Signed gateway webhooks / IPN (raw body is verified). */
-  @Post('webhooks/:gateway')
-  @HttpCode(200)
-  webhook(@Param('gateway', { schema: z.enum(GATEWAYS) }) gateway: GatewayName, @Req() req: RawBodyRequest<Request>) {
-    return this.donations.webhook(gateway, { headers: req.headers, rawBody: req.rawBody ?? Buffer.from(''), body: req.body });
-  }
-
-  /** Where the gateway sends the donor back (GET or form POST); redirects to the app's result page. */
-  @Get('return/:gateway/:id')
-  async returnGet(@Param('gateway', { schema: z.enum(GATEWAYS) }) gateway: GatewayName, @Param('id', { schema: uuidParam }) id: string, @Query() q: Record<string, string>, @Res() res: Response) {
-    res.redirect(303, await this.donations.returnFrom(gateway, id, q));
-  }
-
-  @Post('return/:gateway/:id')
-  async returnPost(@Param('gateway', { schema: z.enum(GATEWAYS) }) gateway: GatewayName, @Param('id', { schema: uuidParam }) id: string, @Query() q: Record<string, string>, @Body() b: Record<string, string>, @Res() res: Response) {
-    res.redirect(303, await this.donations.returnFrom(gateway, id, { ...q, ...b }));
+  /** Where to send the money (the organisation's bKash, Nagad, bank accounts...) and the minimum per currency. */
+  @Get('payment-options')
+  paymentOptions() {
+    return this.donations.paymentOptions();
   }
 }
 
@@ -114,29 +178,17 @@ export class DonationsPublicController {
 export class DonationsController {
   constructor(private readonly donations: DonationsService) {}
 
-  /** Start a donation; returns the gateway page (or SDK data for Razorpay) and a guest access token. */
+  /** Report a donation sent to one of the organisation's accounts; it waits for staff to check the transaction. Returns a guest access token. */
   @Post()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } }) // each call opens a gateway session
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiHeader({ name: 'Idempotency-Key', required: false })
-  create(@Body({ schema: createSchema }) b: CreateDonation, @CurrentUser() user: AuthUser | null, @ReqLocale() locale: Locale, @Headers('idempotency-key') key?: string) {
-    return this.donations.create(user, b, locale, key?.slice(0, 100));
+  create(@Body({ schema: createSchema }) b: CreateDonation, @CurrentUser() user: AuthUser | null, @Headers('idempotency-key') key?: string) {
+    return this.donations.create(user, b, key?.slice(0, 100));
   }
 
   @Get(':id')
   status(@Param('id', { schema: uuidParam }) id: string, @Query({ schema: tokenQuery }) q: { token?: string }, @CurrentUser() user: AuthUser | null) {
     return this.donations.status(id, user, q.token);
-  }
-
-  /** Razorpay Checkout result: razorpay_order_id, razorpay_payment_id, razorpay_signature. */
-  @Post(':id/razorpay/verify')
-  @HttpCode(200)
-  verify(
-    @Param('id', { schema: uuidParam }) id: string,
-    @Query({ schema: tokenQuery }) q: { token?: string },
-    @Body({ schema: z.object({ razorpay_order_id: z.string().max(100), razorpay_payment_id: z.string().max(100), razorpay_signature: z.string().max(200) }) }) b: Record<string, string>,
-    @CurrentUser() user: AuthUser | null,
-  ) {
-    return this.donations.verifyRazorpay(id, user, q.token, b);
   }
 
   /** PDF receipt for a successful donation. */
@@ -163,7 +215,7 @@ export class MyDonationsController {
 const listQuery = z.object({
   campaignId: z.uuid().optional(),
   status: z.enum(DONATION_STATUS).optional(),
-  gateway: z.enum(GATEWAYS).optional(),
+  method: z.enum(DONATION_METHODS).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   q: z.string().trim().max(100).optional(),
@@ -174,7 +226,7 @@ const reportQuery = z.object({
   from: z.coerce.date(),
   to: z.coerce.date(),
   campaignId: z.uuid().optional(),
-  groupBy: z.enum(['day', 'campaign', 'gateway', 'currency']).default('day'),
+  groupBy: z.enum(['day', 'campaign', 'method', 'currency']).default('day'),
   format: z.enum(['json', 'csv']).default('json'),
 });
 
@@ -184,13 +236,14 @@ const reportQuery = z.object({
 export class DonationsAdminController {
   constructor(private readonly donations: DonationsService) {}
 
+  /** Donations people sent in (the review queue with status=pending). */
   @Get()
-  @AdminAccess('donations', 'read')
-  list(@Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: DonationStatus; gateway?: GatewayName }) {
+  @AdminAccess('payments', 'read')
+  list(@Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: DonationStatus; method?: DonationMethod }) {
     return this.donations.list(q);
   }
 
-  /** Totals by day, campaign, gateway or currency; CSV with format=csv. */
+  /** Totals by day, campaign, payment method or currency; CSV with format=csv. */
   @Get('report')
   @AdminAccess('donations', 'read')
   async report(@Query({ schema: reportQuery }) q: z.infer<typeof reportQuery>, @Res({ passthrough: true }) res: Response) {
@@ -202,23 +255,40 @@ export class DonationsAdminController {
     return r;
   }
 
+  /** The transaction is in the statement: mark it received (with the amount that arrived, if different) and send the receipt. */
+  @Post(':id/verify')
+  @AdminAccess('payments', 'review')
+  @HttpCode(200)
+  verify(
+    @Param('id', { schema: uuidParam }) id: string,
+    @Body({ schema: z.object({ amount: z.number().int().positive().max(10_000_000_000).optional(), note: z.string().trim().max(500).optional() }) }) b: { amount?: number; note?: string },
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.donations.verify(user.id, id, b);
+  }
+
+  /** The transaction can't be found or doesn't match: the donor is told the reason. */
+  @Post(':id/reject')
+  @AdminAccess('payments', 'review')
+  @HttpCode(200)
+  reject(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ reason: z.string().trim().min(3).max(500) }) }) b: { reason: string }, @CurrentUser() user: AuthUser) {
+    return this.donations.reject(user.id, id, b.reason);
+  }
+
+  /** Record money given back to the donor outside the app. */
   @Post(':id/refund')
   @AdminAccess('donations', 'write')
   @HttpCode(200)
-  refund(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ manual: z.boolean().default(false) }) }) b: { manual: boolean }) {
-    return this.donations.refund(id, b.manual);
-  }
-
-  /** Ask the gateway for the payment's current state. */
-  @Post(':id/reconcile')
-  @AdminAccess('donations', 'write')
-  @HttpCode(200)
-  reconcile(@Param('id', { schema: uuidParam }) id: string) {
-    return this.donations.reconcile(id);
+  refund(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }, @CurrentUser() user: AuthUser) {
+    return this.donations.refund(user.id, id, b.note);
   }
 }
 
-@Module({ controllers: [DonationsPublicController, DonationsController, MyDonationsController, DonationsAdminController, CampaignsAdmin], providers: [DonationsService] })
+// Appeal routes come before the donation routes, so /donations/appeals is not read as a donation id.
+@Module({
+  controllers: [AppealsController, AppealActionsController, DonationsPublicController, DonationsController, MyDonationsController, DonationsAdminController, CampaignsAdmin, AppealsAdmin],
+  providers: [DonationsService, DonationAppealsService],
+})
 export class DonationsModule implements OnModuleInit {
   constructor(
     private readonly donations: DonationsService,

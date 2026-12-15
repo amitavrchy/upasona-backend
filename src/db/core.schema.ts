@@ -57,6 +57,12 @@ export const users = table(
     /** Per-user data key, wrapped with MASTER_KEY (AES-256-GCM). Never leaves the server. */
     dataKeyWrapped: text(),
     disabled: boolean().notNull().default(false),
+    /**
+     * Inside an organisation: a copy of a platform super admin, made when they work there from the
+     * main app. It has no email or phone, cannot sign in on its own and is left out of the
+     * organisation's user and staff lists; the main app's account decides its access on every request.
+     */
+    platformStaff: boolean().notNull().default(false),
     lastActiveAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
@@ -142,6 +148,11 @@ export const ADMIN_MODULES = [
   'temples',
   'pandits',
   'donations',
+  'membership',
+  /** Checking transaction IDs people sent in (donations, membership dues) against the statement. */
+  'payments',
+  'messaging',
+  'tenants',
   'events',
   'forum',
   'videos',
@@ -266,6 +277,8 @@ export const NOTIFICATION_CATEGORIES = [
   'community',
   'pandit_booking',
   'donation',
+  'donation_appeal',
+  'membership',
   'campaign',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];

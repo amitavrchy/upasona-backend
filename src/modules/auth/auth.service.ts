@@ -1,3 +1,4 @@
+import { currentTenant } from '../../common/tenancy/tenant-context.js';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { TokenService } from '@nestjs/authentication';
 import { UsersRepository } from '../users/users.repository.js';
@@ -72,7 +73,9 @@ export class AuthService {
 
   private async issue(user: AuthUser, method: string, isNewUser: boolean): Promise<SignInResult> {
     if (user.disabled) throw new UnauthorizedException('Account disabled');
-    const pair = await this.tokens.issue(user.id, { method });
+    // A tenant's tokens name it, so they never work in the main app or another tenant.
+    const tn = currentTenant().code;
+    const pair = await this.tokens.issue(user.id, { method, ...(tn ? { claims: { tn } } : {}) });
     return {
       accessToken: pair.accessToken,
       refreshToken: pair.refreshToken,

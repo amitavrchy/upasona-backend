@@ -21,6 +21,8 @@ export const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(20),
+  /** Connections per tenant schema (each tenant gets a small pool of its own, made on first use). */
+  TENANT_POOL_MAX: z.coerce.number().int().positive().default(4),
   REDIS_URL: z.string().default('redis://localhost:6379'),
 
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 bytes'),
@@ -82,22 +84,6 @@ export const envSchema = z.object({
   /** Minimum pause between requests to one site while crawling (robots.txt Crawl-delay wins when longer). */
   CRAWL_DELAY_MS: z.coerce.number().int().min(0).default(1000),
 
-  PAYMENT_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
-  RAZORPAY_KEY_ID: z.string().optional(),
-  RAZORPAY_KEY_SECRET: z.string().optional(),
-  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
-  SSLCOMMERZ_STORE_ID: z.string().optional(),
-  SSLCOMMERZ_STORE_PASSWORD: z.string().optional(),
-  BKASH_APP_KEY: z.string().optional(),
-  BKASH_APP_SECRET: z.string().optional(),
-  BKASH_USERNAME: z.string().optional(),
-  BKASH_PASSWORD: z.string().optional(),
-  PAYMENT_RETURN_URL: z.string().default('http://localhost:3002/donate/return'),
-  /** Tests only: route every gateway API call to this mock server (refused in production). */
-  PAYMENT_MOCK_BASE_URL: z.url().optional(),
-
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
   MISSED_UPASONA_NUDGE_DELAY_MINUTES: z.coerce.number().int().positive().default(90),
 
@@ -110,7 +96,6 @@ export const envSchema = z.object({
   if (env.JWT_SECRET.includes('dev-only') || env.JWT_SECRET.includes('test-secret')) refuse('JWT_SECRET', 'Set a real JWT_SECRET (openssl rand -base64 32)');
   if (Buffer.from(env.MASTER_KEY, 'base64').toString().startsWith('dev-only')) refuse('MASTER_KEY', 'Set a real MASTER_KEY (openssl rand -base64 32)');
   if (env.OTP_DEV_CODE) refuse('OTP_DEV_CODE', 'OTP_DEV_CODE must not be set in production');
-  if (env.PAYMENT_MOCK_BASE_URL) refuse('PAYMENT_MOCK_BASE_URL', 'PAYMENT_MOCK_BASE_URL must not be set in production');
 });
 
 export type Env = z.infer<typeof envSchema>;

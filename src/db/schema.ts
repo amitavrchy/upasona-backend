@@ -23,3 +23,6 @@ export * from '../modules/events/events.schema.js';
 export * from '../modules/forum/forum.schema.js';
 export * from '../modules/analytics/analytics.schema.js';
 export * from '../modules/videos/videos.schema.js';
+export * from '../modules/membership/membership.schema.js';
+export * from '../modules/messaging/messaging.schema.js';
+export * from '../modules/tenants/tenants.schema.js';

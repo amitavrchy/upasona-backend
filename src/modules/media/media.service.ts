@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import type { Env } from '../../config/env.js';
 import type { Database } from '../../db/database.js';
 import { mediaAssets } from '../../db/core.schema.js';
+import { currentTenant } from '../../common/tenancy/tenant-context.js';
 
 export type MediaKind = 'image' | 'audio' | 'video' | 'pdf' | 'other';
 
@@ -34,6 +35,23 @@ export class MediaService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
+  /** Where this app's file goes: an organisation's files live under `t/<code>/`, the main app's at the root. */
+  ownKey(path: string) {
+    const { code } = currentTenant();
+    return code ? `t/${code}/${path}` : path;
+  }
+
+  /**
+   * Whether a stored key may be served here. Its own files always; inside an organisation also
+   * main-app content it copied (those rows keep the main app's file keys), but never another
+   * organisation's files or the main app's private ones (exports, avatars, users' own files).
+   */
+  readable(key: string) {
+    const { code } = currentTenant();
+    if (key.startsWith('t/')) return code !== null && key.startsWith(`t/${code}/`);
+    return code === null || !/^(exports|avatars|users)\//.test(key);
+  }
+
   async createUpload(input: {
     kind: MediaKind;
     filename: string;
@@ -50,7 +68,7 @@ export class MediaService {
     if (input.size > rule.maxBytes) throw new BadRequestException(`File too large for ${input.kind}`);
     const ext = input.filename.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase() ?? 'bin';
     const now = new Date();
-    const key = `${input.kind}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}-${slug(input.filename)}.${ext}`;
+    const key = this.ownKey(`${input.kind}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}-${slug(input.filename)}.${ext}`);
     const upload = await this.storage.disk().signedUpload(key, {
       contentType: input.contentType,
       contentLength: input.size,
@@ -100,7 +118,7 @@ export class MediaService {
 
   /** URL a client can fetch: the CDN when configured, else a short-lived signed URL. */
   async url(key: string | null | undefined, opts: { download?: string } = {}): Promise<string | null> {
-    if (!key) return null;
+    if (!key || !this.readable(key)) return null;
     const cdn = this.config.get('CDN_BASE_URL', { infer: true });
     if (cdn && !opts.download) return `${cdn.replace(/\/$/, '')}/${key}`;
     return this.storage.disk().signedUrl(key, {
@@ -122,17 +140,20 @@ export class MediaService {
     );
   }
 
-  /** Signed PUT for a caller-chosen key (user-owned files such as avatars). */
+  /** Signed PUT for a caller-chosen key (user-owned files such as avatars); build it with ownKey. */
   signedUploadFor(key: string, contentType: string, size: number) {
+    if (!this.readable(key)) throw new BadRequestException('Not a file of this app');
     return this.storage.disk().signedUpload(key, { contentType, contentLength: size, expiresIn: '15m' });
   }
 
   async putBuffer(key: string, body: Buffer, contentType: string) {
+    if (!this.readable(key)) throw new BadRequestException('Not a file of this app');
     await this.storage.disk().put(key, body, { contentType });
     return key;
   }
 
   getBuffer(key: string) {
+    if (!this.readable(key)) return Promise.reject(new NotFoundException('File not found'));
     return this.storage.disk().getBuffer(key);
   }
 

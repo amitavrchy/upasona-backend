@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
 import { QUEUES } from './queue.module.js';
+import { TenantJobs } from '../tenancy/tenant-directory.js';
 
 type Handler = () => Promise<unknown>;
 interface Task {
@@ -21,7 +22,10 @@ export class SchedulerService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SchedulerService.name);
   private readonly tasks = new Map<string, Task>();
 
-  constructor(@InjectQueue(QUEUES.scheduler) private readonly queue: Queue) {}
+  constructor(
+    @InjectQueue(QUEUES.scheduler) private readonly queue: Queue,
+    private readonly jobs: TenantJobs,
+  ) {}
 
   register(task: Task) {
     this.tasks.set(task.name, task);
@@ -41,7 +45,8 @@ export class SchedulerService implements OnApplicationBootstrap {
   async run(name: string) {
     const task = this.tasks.get(name);
     if (!task) return this.logger.warn(`No task ${name}`);
-    return task.handler();
+    // Once for the main app, then once inside every active tenant.
+    return this.jobs.everywhere(name, task.handler);
   }
 }
 
