@@ -19,9 +19,14 @@ export type ExerciseData =
   | { text: string; transliteration?: string; audioKey?: string; passScore?: number }
   | { front: string; back: LocalizedText; audioKey?: string };
 
+/** The language a course teaches: the learning module carries Sanskrit and Hindi courses. */
+export const COURSE_SUBJECTS = ['sanskrit', 'hindi'] as const;
+export type CourseSubject = (typeof COURSE_SUBJECTS)[number];
+
 export const sanskritCourses = table('sanskrit_courses', {
   id: id(),
   slug: text().notNull().unique(),
+  subject: text().$type<CourseSubject>().notNull().default('sanskrit'),
   title: localized().notNull(),
   description: localized(),
   level: integer().notNull().default(1),

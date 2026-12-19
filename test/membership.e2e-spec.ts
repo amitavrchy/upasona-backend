@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { DonationAppealsService } from '../src/modules/donations/donations.appeals.js';
 import { MembershipService } from '../src/modules/membership/membership.service.js';
 import { addMonths, periodOf } from '../src/modules/membership/periods.js';
+import { reminderDue } from '../src/modules/membership/premium.logic.js';
 import { createTestApp, signUp, type TestContext } from './helpers.js';
 
 const en = (s: string) => ({ bn: s, en: s });
@@ -151,16 +152,21 @@ describe('Membership and monthly dues (e2e)', () => {
     expect(row.rows[0]).toMatchObject({ category: 'membership', reason: 'no_devices' });
   });
 
-  it('runs the daily dues job and reminders on the configured days', async () => {
+  it('runs the daily dues job and reminders on the days before the due day', async () => {
     const svc = ctx.app.get(MembershipService);
-    const day = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', day: '2-digit' }).format(new Date()));
-    await ctx.http().put('/admin/settings/membership.reminderDays').set(admin.auth).send({ value: [((day % 28) + 1)] }).expect(200);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+    const dueDay = Number(today.slice(8, 10)) <= 28 ? 28 : 1;
+    await ctx.http().put('/admin/settings/membership.dueDay').set(admin.auth).send({ value: dueDay }).expect(200);
+    // The offset that falls on today, and one that doesn't.
+    const off = [...Array(28).keys()].find((o) => reminderDue(today, dueDay, [o]))!;
+    await ctx.http().put('/admin/settings/membership.reminderOffsets').set(admin.auth).send({ value: [(off + 1) % 28] }).expect(200);
     expect((await svc.daily()).reminded).toBe(0);
-    await ctx.http().put('/admin/settings/membership.reminderDays').set(admin.auth).send({ value: [day] }).expect(200);
-    await ctx.http().put('/admin/settings/membership.reminderDays').set(admin.auth).send({ value: [31] }).expect(400);
+    await ctx.http().put('/admin/settings/membership.reminderOffsets').set(admin.auth).send({ value: [off] }).expect(200);
+    await ctx.http().put('/admin/settings/membership.reminderOffsets').set(admin.auth).send({ value: [40] }).expect(400);
     // Only Gopal owes; the run went through (no device, so nothing delivered) and isn't repeated within 20 hours.
     expect(await svc.daily()).toEqual({ created: 0, reminded: 0 });
     expect((await svc.remind({})).owing).toBe(0);
+    await ctx.http().put('/admin/settings/membership.dueDay').set(admin.auth).send({ value: 10 }).expect(200);
   });
 
   it('suspends, ends and reactivates memberships with valid moves only', async () => {

@@ -21,6 +21,7 @@ export const prefsSchema = z
     quietHoursEnd: hm.nullable(),
     windows: z.array(z.object({ start: hm, end: hm })).max(6),
     dailyMantraTime: hm.nullable(),
+    nightMantraTime: hm.nullable(),
     studyReminderTime: hm.nullable(),
     maxPerDay: z.number().int().min(1).max(30),
   })

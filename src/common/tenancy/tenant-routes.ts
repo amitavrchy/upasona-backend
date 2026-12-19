@@ -48,7 +48,7 @@ export const CONTENT_TABLES: Partial<Record<TenantFeature | 'base', string[]>> =
   pranayam: ['pranayam_types'],
   ashtanga: ['ashtanga_limbs', 'ashtanga_items', 'ashtanga_prompts'],
   scripture: ['scripture_texts', 'scripture_chapters', 'scripture_verses', 'scripture_commentaries', 'reading_plans', 'reading_plan_days'],
-  daily: ['daily_mantras', 'motivational_items', 'daily_assignments'],
+  daily: ['daily_mantras', 'motivational_items', 'daily_assignments', 'conduct_items'],
   library: ['library_categories', 'library_books', 'library_book_pages'],
   panjika: ['festivals', 'festival_dates', 'panjika_days'],
   audio: ['audio_albums', 'audio_tracks'],

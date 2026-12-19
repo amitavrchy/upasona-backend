@@ -1,16 +1,21 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Post, Put, Query } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createAdminCrudController } from '../../common/content/admin-crud.factory.js';
 import { localizedText, optionalLocalizedText } from '../../common/localized.js';
 import { isoDate } from '../../common/time/dates.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
-import { MOTIVATION_KINDS, dailyMantras, motivationalItems } from './daily.schema.js';
+import { MANTRA_SLOTS, MOTIVATION_KINDS, dailyMantras, motivationalItems } from './daily.schema.js';
 import { DailyService } from './daily.service.js';
 
 const mantraSchema = z.object({
+  /** Heading shown above the mantra, e.g. "Gayatri Mantra". */
+  title: optionalLocalizedText.nullable().optional(),
+  /** morning = the mantra of the day; night = the bedtime (shayan) mantra pushed at night. */
+  slot: z.enum(MANTRA_SLOTS).default('morning'),
   sanskrit: z.string().trim().min(1).max(2000),
   transliteration: optionalLocalizedText.nullable().optional(),
   meaning: localizedText,
@@ -26,7 +31,7 @@ const motivationSchema = z.object({
   scheduledDate: isoDate.nullable().optional(),
   ...contentMeta,
 });
-const kind = z.enum(['mantra', 'motivation']);
+const kind = z.enum(['mantra', 'night_mantra', 'motivation']);
 
 const MantrasAdmin = createAdminCrudController({
   path: 'daily/mantras',
@@ -36,9 +41,11 @@ const MantrasAdmin = createAdminCrudController({
   create: mantraSchema,
   update: mantraSchema.partial(),
   workflow: true,
-  localizedFields: ['transliteration', 'meaning'],
+  localizedFields: ['title', 'transliteration', 'meaning'],
   labelField: 'sanskrit',
-  searchColumns: () => [dailyMantras.sanskrit, dailyMantras.meaning],
+  filters: z.object({ slot: z.enum(MANTRA_SLOTS).optional() }),
+  where: (f) => (f.slot ? eq(dailyMantras.slot, f.slot) : undefined),
+  searchColumns: () => [dailyMantras.sanskrit, dailyMantras.title, dailyMantras.meaning],
 });
 const MotivationAdmin = createAdminCrudController({
   path: 'daily/motivation',
@@ -59,7 +66,7 @@ const MotivationAdmin = createAdminCrudController({
 export class DailyController {
   constructor(private readonly daily: DailyService) {}
 
-  /** The mantra and motivational item for a date (default: today in the default region). */
+  /** The morning mantra, bedtime mantra and motivational item for a date (default: today in the default region). */
   @Get('today')
   async today(@Query({ schema: z.object({ date: isoDate.optional() }) }) q: { date?: string }) {
     return this.daily.forDate(q.date ?? (await this.daily.defaultToday()));

@@ -35,6 +35,9 @@ const panditBase = z.object({
   languages: z.array(z.string().min(2).max(10)).max(10).default([]),
   services: z.array(service).max(30).default([]),
   city: z.string().trim().max(120).nullable().optional(),
+  serviceArea: z.string().trim().max(300).nullable().optional(),
+  requirements: optionalLocalizedText.nullable().optional(),
+  unavailableDates: z.array(z.iso.date()).max(366).default([]),
   country: z.string().regex(/^[A-Z]{2}$/),
   regionId: z.uuid().nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
@@ -69,7 +72,7 @@ const PanditsAdmin = createAdminCrudController({
   create: panditBase.superRefine(guard).superRefine(timezoneCheck),
   update: panditBase.partial().superRefine(guard).superRefine(timezoneCheck),
   workflow: true,
-  localizedFields: ['name', 'bio'],
+  localizedFields: ['name', 'bio', 'requirements'],
   labelField: 'name',
   searchColumns: () => [pandits.slug, pandits.name, pandits.city],
 });

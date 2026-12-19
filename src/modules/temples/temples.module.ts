@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import { CurrentUser, Public } from '@nestjs/authentication';
+import { CurrentUser, Authenticate } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import type { AuthUser } from '../users/user.types.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
 import { temples } from './temples.schema.js';
 import { aratiSchema, submissionData, TemplesService, type SubmissionData } from './temples.service.js';
+import { PremiumFeature } from '../premium/premium.decorator.js';
 
 const templeBase = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,80}$/),
@@ -85,7 +86,9 @@ const searchQuery = z.object({
 const idOrSlug = z.string().min(1).max(80);
 
 @ApiTags('temples')
-@Public()
+@Authenticate({ optional: true })
+@Can.Anyone()
+@PremiumFeature('temples')
 @Controller('temples')
 export class TemplesPublicController {
   constructor(private readonly temples: TemplesService) {}
@@ -118,6 +121,7 @@ const submitSchema = z.object({ templeId: z.uuid().optional(), data: submissionD
 @ApiTags('temples')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('temples')
 @Controller('me/temples')
 export class TemplesUserController {
   constructor(private readonly temples: TemplesService) {}

@@ -78,6 +78,7 @@ export class SanskritService implements OnModuleInit {
         .select({
           id: sanskritCourses.id,
           slug: sanskritCourses.slug,
+          subject: sanskritCourses.subject,
           title: sanskritCourses.title,
           description: sanskritCourses.description,
           level: sanskritCourses.level,

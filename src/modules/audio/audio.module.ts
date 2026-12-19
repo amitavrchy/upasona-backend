@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
+import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import type { AuthUser } from '../users/user.types.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
 import { audioAlbums, audioTracks } from './audio.schema.js';
 import { AudioService } from './audio.service.js';
+import { PremiumFeature } from '../premium/premium.decorator.js';
 
 const slug = z.string().regex(/^[a-z0-9-]{2,80}$/);
 const tags = z.array(z.string().trim().min(1).max(40)).max(30).default([]);
@@ -88,7 +89,9 @@ const playlistSchema = z.object({
 const playlistPatch = z.object({ name: z.string().trim().min(1).max(100).optional(), trackIds: z.array(z.uuid()).max(500).optional() });
 
 @ApiTags('audio')
-@Public()
+@Authenticate({ optional: true })
+@Can.Anyone()
+@PremiumFeature('audio')
 @Controller('audio')
 export class AudioPublicController {
   constructor(private readonly audio: AudioService) {}
@@ -130,6 +133,7 @@ export class AudioPublicController {
 @ApiTags('audio')
 @Authenticate({ optional: true })
 @Can.Anyone()
+@PremiumFeature('audio')
 @Controller('audio')
 export class AudioPlaysController {
   constructor(private readonly audio: AudioService) {}
@@ -145,6 +149,7 @@ export class AudioPlaysController {
 @ApiTags('audio')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('audio')
 @Controller('me/audio')
 export class AudioUserController {
   constructor(private readonly audio: AudioService) {}

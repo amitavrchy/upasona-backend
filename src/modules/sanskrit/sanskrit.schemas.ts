@@ -1,3 +1,4 @@
+import { COURSE_SUBJECTS } from './sanskrit.schema.js';
 import { z } from 'zod';
 import { localizedText, optionalLocalizedText } from '../../common/localized.js';
 import { isoDate } from '../../common/time/dates.js';
@@ -48,6 +49,8 @@ export const exerciseUpdate = exerciseBase.partial().superRefine(validateExercis
 
 export const courseSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,60}$/),
+  /** Which language the course teaches. */
+  subject: z.enum(COURSE_SUBJECTS).default('sanskrit'),
   title: localizedText,
   description: optionalLocalizedText.nullable().optional(),
   level: z.number().int().min(1).max(20).default(1),

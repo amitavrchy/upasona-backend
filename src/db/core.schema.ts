@@ -270,6 +270,7 @@ export const NOTIFICATION_CATEGORIES = [
   'upasona_pre_reminder',
   'missed_nudge',
   'daily_mantra',
+  'night_mantra',
   'study_reminder',
   'sanskrit',
   'quiz',
@@ -279,6 +280,9 @@ export const NOTIFICATION_CATEGORIES = [
   'donation',
   'donation_appeal',
   'membership',
+  'sadhay',
+  'onusthan',
+  'premium',
   'campaign',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
@@ -296,6 +300,8 @@ export const notificationPrefs = table('notification_prefs', {
   /** Allowed delivery windows for non-urgent categories, local time: [{start:'06:00', end:'21:00'}] */
   windows: jsonb().$type<{ start: string; end: string }[]>().notNull().default([]),
   dailyMantraTime: time().default('07:00'),
+  /** Bedtime (shayan) mantra push; null = off. */
+  nightMantraTime: time().default('21:30'),
   studyReminderTime: time().default('20:00'),
   maxPerDay: integer().notNull().default(6),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

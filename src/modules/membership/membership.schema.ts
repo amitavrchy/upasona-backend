@@ -4,6 +4,9 @@ import { id, localized, table, timestamps } from '../../db/columns.js';
 import { users } from '../../db/core.schema.js';
 
 export const MEMBERSHIP_STATUS = ['pending', 'active', 'rejected', 'suspended', 'cancelled'] as const;
+/** How a membership began: an application, an admin adding the person, or signing up to the app. */
+export const MEMBERSHIP_SOURCES = ['applied', 'admin', 'signup'] as const;
+export type MembershipSource = (typeof MEMBERSHIP_SOURCES)[number];
 export type MembershipStatus = (typeof MEMBERSHIP_STATUS)[number];
 export const DUES_STATUS = ['due', 'paid', 'waived'] as const;
 export type DuesStatus = (typeof DUES_STATUS)[number];
@@ -25,6 +28,11 @@ export const membershipTiers = table('membership_tiers', {
   description: localized(),
   monthlyFee: bigint({ mode: 'number' }).notNull().default(0),
   currency: text().notNull().default('BDT'),
+  /**
+   * Everyone of this type pays the type's fee (e.g. general members): changing it changes every
+   * member's dues from this month on. Off = the fee is only the starting point, set per member.
+   */
+  uniformFee: boolean().notNull().default(false),
   openForApplication: boolean().notNull().default(true),
   active: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
@@ -61,6 +69,7 @@ export const memberships = table(
       .references(() => membershipTiers.id, { onDelete: 'restrict' }),
     roleId: uuid().references(() => memberRoles.id, { onDelete: 'set null' }),
     status: text().$type<MembershipStatus>().notNull().default('pending'),
+    source: text().$type<MembershipSource>().notNull().default('applied'),
     /** This member's monthly dues (minor units); starts from the tier's fee and admins may change it. */
     monthlyFee: bigint({ mode: 'number' }).notNull().default(0),
     currency: text().notNull().default('BDT'),

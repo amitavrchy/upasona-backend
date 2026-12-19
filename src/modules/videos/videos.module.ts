@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode, Module, Param, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import { CurrentUser, Public } from '@nestjs/authentication';
+import { CurrentUser, Authenticate } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { contentMeta } from '../upasona/upasona.schemas.js';
 import { videoSourceProblem } from './videos.logic.js';
 import { VIDEO_CATEGORIES, VIDEO_PROVIDERS, videos } from './videos.schema.js';
 import { VideosService } from './videos.service.js';
+import { PremiumFeature } from '../premium/premium.decorator.js';
 
 const videoSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,80}$/),
@@ -69,7 +70,9 @@ const listQuery = z.object({
 const idOrSlug = z.string().min(1).max(80);
 
 @ApiTags('videos')
-@Public()
+@Authenticate({ optional: true })
+@Can.Anyone()
+@PremiumFeature('videos')
 @Controller('videos')
 export class VideosPublicController {
   constructor(private readonly videos: VideosService) {}
@@ -96,6 +99,7 @@ export class VideosPublicController {
 @ApiTags('videos')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('videos')
 @Controller('me/videos')
 export class VideosUserController {
   constructor(private readonly videos: VideosService) {}

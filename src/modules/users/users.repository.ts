@@ -1,5 +1,6 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { authIdentities, users } from '../../db/core.schema.js';
@@ -28,7 +29,14 @@ export class UsersRepository {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     @Inject(REDIS) private readonly redis: Redis,
+    private readonly events: EventEmitter2,
   ) {}
+
+  /** A new account: listeners (e.g. the sign-up membership) run now, and never fail the sign-in. */
+  private async created(user: AuthUser) {
+    await this.events.emitAsync('user.created', { userId: user.id }).catch(() => undefined);
+    return user;
+  }
 
   async findAuthUser(id: string): Promise<AuthUser | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
@@ -84,7 +92,7 @@ export class UsersRepository {
           name: name ?? null,
         })
         .returning(authColumns);
-      return row;
+      return this.created(row);
     } catch (error) {
       // A concurrent first sign-in created it: read it back.
       if (isUniqueViolation(error)) {
@@ -111,12 +119,14 @@ export class UsersRepository {
 
     const user = email
       ? await this.findOrCreateByContact({ email }, name)
-      : (
-          await this.db
-            .insert(users)
-            .values({ name: name ?? null })
-            .returning(authColumns)
-        )[0];
+      : await this.created(
+          (
+            await this.db
+              .insert(users)
+              .values({ name: name ?? null })
+              .returning(authColumns)
+          )[0],
+        );
     try {
       await this.db.insert(authIdentities).values({ userId: user.id, provider, subject, email: email ?? null });
     } catch (error) {

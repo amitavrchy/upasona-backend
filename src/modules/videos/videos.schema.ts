@@ -5,7 +5,7 @@ import { contentColumns } from '../../db/content-columns.js';
 import { users } from '../../db/core.schema.js';
 import type { Locale } from '../../common/localized.js';
 
-export const VIDEO_CATEGORIES = ['discourse', 'guided_practice', 'pranayam', 'yoga', 'scripture', 'sanskrit', 'bhajan', 'festival', 'kids', 'other'] as const;
+export const VIDEO_CATEGORIES = ['discourse', 'guided_practice', 'pranayam', 'yoga', 'scripture', 'sanskrit', 'bhajan', 'festival', 'kids', 'sadhay_class', 'other'] as const;
 export type VideoCategory = (typeof VIDEO_CATEGORIES)[number];
 
 /** Where the video file lives: uploaded to our bucket, or hosted by YouTube/Vimeo/another HTTPS URL. */

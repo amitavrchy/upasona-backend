@@ -16,7 +16,11 @@ export interface TestContext {
   http: () => ReturnType<typeof request>;
 }
 
-export async function createTestApp(): Promise<TestContext> {
+/**
+ * The app on an empty test database. Premium gating is off unless `premium` is set (suites for a
+ * feature test the feature, not who may open it; the premium suite turns it on).
+ */
+export async function createTestApp(opts: { premium?: boolean } = {}): Promise<TestContext> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ rawBody: true });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
@@ -25,6 +29,8 @@ export async function createTestApp(): Promise<TestContext> {
   await resetDb(db);
   await resetRedis(app.get<Redis>(REDIS));
   await app.get(PermissionsService).seedDefaults();
+  if (!opts.premium) await db.execute(sql`insert into app_settings (key, value) values ('premium.features', '[]'::jsonb)`);
+  await app.get<Redis>(REDIS).del('settings:all');
   return { app, db, http: () => request(app.getHttpServer()) };
 }
 

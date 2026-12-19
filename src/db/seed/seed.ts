@@ -14,6 +14,8 @@ import { pranayamTypes } from '../../modules/pranayam/pranayam.schema.js';
 import { ashtangaItems, ashtangaLimbs, ashtangaPrompts } from '../../modules/ashtanga/ashtanga.schema.js';
 import { readingPlanDays, readingPlans, scriptureChapters, scriptureCommentaries, scriptureTexts, scriptureVerses } from '../../modules/scripture/scripture.schema.js';
 import { dailyMantras, motivationalItems } from '../../modules/daily/daily.schema.js';
+import { conductItems } from '../../modules/conduct/conduct.schema.js';
+import { membershipTiers } from '../../modules/membership/membership.schema.js';
 import { libraryBooks, libraryCategories } from '../../modules/library/library.schema.js';
 import { sanskritCourses, sanskritExercises, sanskritLessons, sanskritTests, sanskritUnits, sanskritWords } from '../../modules/sanskrit/sanskrit.schema.js';
 import { quizCategories, quizQuestions, quizzes } from '../../modules/quiz/quiz.schema.js';
@@ -193,7 +195,13 @@ for (const p of plans) {
 }
 
 // ---------- 3.6 Daily mantra pool and motivational items (auto-fill assigns them to dates).
-for (const m of D.DAILY_MANTRAS) await ensure('daily_mantras', dailyMantras, eq(dailyMantras.sanskrit, m.sanskrit), { ...m, ...scripture });
+for (const m of [...D.DAILY_MANTRAS, ...D.NIGHT_MANTRAS]) await ensure('daily_mantras', dailyMantras, eq(dailyMantras.sanskrit, m.sanskrit), { ...m, ...scripture });
+// Give titles to mantras seeded before they had one.
+for (const m of D.DAILY_MANTRAS) await db.update(dailyMantras).set({ title: m.title }).where(and(eq(dailyMantras.sanskrit, m.sanskrit), isNull(dailyMantras.title)));
+
+// ---------- 3.6b The daily conduct tracker and the membership types.
+for (const [i, c] of D.CONDUCT_ITEMS.entries()) await ensure('conduct_items', conductItems, eq(conductItems.key, c.key), { ...c, sortOrder: i * 10 });
+for (const t of D.MEMBERSHIP_TIERS) await ensure('membership_tiers', membershipTiers, eq(membershipTiers.code, t.code), { ...t, currency: 'BDT' });
 for (const m of D.MOTIVATION) await ensure('motivational_items', motivationalItems, sql`${motivationalItems.body}->>'en' = ${m.body.en}`, { ...m, ...editorial });
 
 // ---------- 3.7 Library: categories (no Puran) and one sample book.
@@ -318,6 +326,34 @@ await ensure('pandits', pandits, eq(pandits.slug, 'demo-pandit-dhaka'), {
 
 const eventStart = new Date(`${addDays(today, 14)}T12:00:00Z`); // 18:00 in Dhaka
 await ensure('community_events', communityEvents, eq(communityEvents.slug, 'demo-gita-satsang'), { slug: 'demo-gita-satsang', title: D.L('গীতা সৎসঙ্গ (ডেমো)', 'Gita satsang (demo)'), description: D.L('গীতা ২য় অধ্যায় পাঠ ও আলোচনা।', 'Reading and discussion of Gita chapter 2.'), kind: 'satsang', templeId, regionId: regionIds.bd, organizer: 'Demo organiser', startsAt: eventStart, endsAt: new Date(eventStart.getTime() + 2 * 3_600_000), timezone: 'Asia/Dhaka', venue: 'Demo Radha-Govinda Mandir', address: '1 Sample Road, Dhaka', latitude: 23.7271, longitude: 90.3988, capacity: 100, ...demo });
+
+// A division's weekly sadhay (Fridays from the next one, 17:00 Dhaka) and a programme with a timeline and contribution.
+const friday = addDays(today, ((5 - new Date(`${today}T00:00:00Z`).getUTCDay() + 7) % 7) || 7);
+const sadhayStart = new Date(`${friday}T11:00:00Z`);
+await ensure('community_events', communityEvents, eq(communityEvents.slug, 'demo-weekly-sadhay-dhaka'), { slug: 'demo-weekly-sadhay-dhaka', title: D.L('সাপ্তাহিক সাধ্যায় · ঢাকা (ডেমো)', 'Weekly sadhay · Dhaka (demo)'), description: D.L('সন্ধ্যোপাসনা, যজ্ঞ ও বেদপাঠ।', 'Sandhya, yajna and Veda reading.'), kind: 'sadhay', regionId: regionIds.bd, recurrence: 'weekly', startsAt: sadhayStart, endsAt: new Date(sadhayStart.getTime() + 90 * 60_000), timezone: 'Asia/Dhaka', venue: 'Demo Arya Samaj Mandir', address: 'Sample Road, Dhaka', ...demo });
+const onusthanStart = new Date(`${addDays(today, 21)}T03:00:00Z`); // 09:00 in Dhaka
+await ensure('community_events', communityEvents, eq(communityEvents.slug, 'demo-annual-yajna'), {
+  slug: 'demo-annual-yajna',
+  title: D.L('বার্ষিক মহাযজ্ঞ (ডেমো)', 'Annual maha-yajna (demo)'),
+  description: D.L('সারাদিনের যজ্ঞ, প্রবচন ও প্রীতিভোজ।', 'A day of yajna, discourse and a shared meal.'),
+  kind: 'onusthan',
+  regionId: regionIds.bd,
+  startsAt: onusthanStart,
+  endsAt: new Date(onusthanStart.getTime() + 8 * 3_600_000),
+  timezone: 'Asia/Dhaka',
+  venue: 'Demo community hall',
+  address: 'Sample Road, Dhaka',
+  timeline: [
+    { time: '09:00', title: D.L('যজ্ঞ আরম্ভ', 'Yajna begins') },
+    { time: '11:00', title: D.L('বেদপাঠ ও ভজন', 'Veda reading and bhajans') },
+    { time: '13:00', title: D.L('প্রীতিভোজ', 'Shared meal') },
+    { time: '15:00', title: D.L('প্রবচন', 'Discourse') },
+  ],
+  contributionAmount: 50000,
+  currency: 'BDT',
+  contributionNote: D.L('প্রীতিভোজ ও যজ্ঞসামগ্রীর জন্য।', 'Toward the meal and yajna materials.'),
+  ...demo,
+});
 
 for (const [i, c] of [
   { slug: 'general', name: D.L('সাধারণ আলোচনা', 'General discussion') },

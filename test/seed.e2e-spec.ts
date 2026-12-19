@@ -17,13 +17,13 @@ describe('Seed script (e2e)', () => {
   });
 
   it('is idempotent: a second run inserts nothing', () => {
-    expect(runSeed()).toMatch(/Seeded regions: 2/);
+    expect(runSeed()).toMatch(/Seeded regions: 9,.*conduct_items: 14, membership_tiers: 3/);
     expect(runSeed()).toMatch(/nothing to do/);
   });
 
   it('seeds published content the public API serves', async () => {
     const regions = await ctx.http().get('/regions').expect(200);
-    expect(regions.body.map((r: { code: string }) => r.code).sort()).toEqual(['bd', 'in-kol']);
+    expect(regions.body.map((r: { code: string }) => r.code).sort()).toEqual(['bd', 'bd-bar', 'bd-ctg', 'bd-khu', 'bd-mym', 'bd-raj', 'bd-ran', 'bd-syl', 'in-kol']);
 
     const types = await ctx.http().get('/pranayam/types').expect(200);
     expect(types.body.types).toHaveLength(6);

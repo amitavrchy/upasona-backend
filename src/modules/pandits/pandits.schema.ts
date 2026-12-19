@@ -24,6 +24,12 @@ export const pandits = table(
     languages: text().array().notNull().default(sql`'{}'::text[]`),
     services: jsonb().$type<PanditService[]>().notNull().default([]),
     city: text(),
+    /** Where they serve, in words (areas, thanas), shown with the city. */
+    serviceArea: text(),
+    /** What the host should arrange or know before booking (items, space, timing, dakshina). */
+    requirements: localized(),
+    /** Dates they are away, on top of the weekly hours (YYYY-MM-DD). */
+    unavailableDates: text().array().notNull().default(sql`'{}'::text[]`),
     country: text().notNull(),
     regionId: uuid().references(() => regions.id, { onDelete: 'set null' }),
     latitude: doublePrecision(),

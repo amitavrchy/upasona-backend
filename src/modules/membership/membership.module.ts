@@ -25,6 +25,8 @@ const tierBase = z.object({
   description: optionalLocalizedText.nullable().optional(),
   monthlyFee: fee.default(0),
   currency: currency.default('BDT'),
+  /** Everyone of this type pays the type's fee; changing it changes every member's dues from this month. */
+  uniformFee: z.boolean().default(false),
   openForApplication: z.boolean().default(true),
   active: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10_000).default(0),

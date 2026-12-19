@@ -16,6 +16,7 @@ import { contentMeta, hhmm } from '../upasona/upasona.schemas.js';
 import { PanjikaReminders } from './panjika.reminders.js';
 import { FESTIVAL_KINDS, festivalDates, festivals } from './panjika.schema.js';
 import { overrideSchema, PanjikaService, type Override } from './panjika.service.js';
+import { PremiumFeature } from '../premium/premium.decorator.js';
 
 const festivalBase = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,80}$/),
@@ -99,6 +100,7 @@ const monthBounds = (year: number, month: number) => {
 // Guests welcome; a signed-in user gets their own region by default.
 @Authenticate({ optional: true })
 @Can.Anyone()
+@PremiumFeature('panjika')
 @Controller('panjika')
 export class PanjikaController {
   constructor(private readonly panjika: PanjikaService) {}
@@ -143,6 +145,7 @@ export class PanjikaController {
 @ApiTags('panjika')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('panjika')
 @Controller()
 export class PanjikaUserController {
   constructor(

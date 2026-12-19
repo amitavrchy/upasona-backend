@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
 import { pickText, type Locale } from '../../common/localized.js';
@@ -8,7 +8,9 @@ import { RemindersService } from '../../common/queue/reminders.service.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { MediaService } from '../media/media.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { communityEvents, eventRsvps, type RsvpStatus } from './events.schema.js';
+import { communityEvents, eventInvites, eventRsvps, eventUpdates, type RsvpStatus } from './events.schema.js';
+import { broadcastStages, nextOccurrence, type BroadcastStage } from './events.logic.js';
+import { localDate } from '../../common/time/dates.js';
 
 type Event = typeof communityEvents.$inferSelect;
 const visible = eq(communityEvents.status, 'published');
@@ -66,6 +68,17 @@ export class EventsService implements OnModuleInit {
   onModuleInit() {
     this.reminders.register<{ eventId: string; userId: string }>('events.reminder', (d) => this.remind(d.eventId, d.userId, new Date(d.fireAt)));
     this.scheduler.register({ name: 'events.plan-reminders', pattern: '23 * * * *', handler: () => this.planReminders() });
+    this.reminders.register<{ eventId: string; stage: BroadcastStage; startsAt: string }>('events.broadcast', (d) => this.broadcast(d.eventId, d.stage, new Date(d.startsAt)));
+    this.scheduler.register({ name: 'events.plan-broadcasts', pattern: '7,37 * * * *', handler: () => this.planBroadcasts() });
+  }
+
+  /** Who may see an event: everyone, unless it is invite-only (invitees) or a division's sadhay (that division). */
+  private audienceWhere(viewer?: { id: string; regionId: string | null } | null) {
+    const invited = viewer ? sql`exists (select 1 from ${eventInvites} i where i.event_id = ${communityEvents.id} and i.user_id = ${viewer.id})` : sql`false`;
+    return and(
+      or(eq(communityEvents.inviteOnly, false), invited),
+      or(ne(communityEvents.kind, 'sadhay'), isNull(communityEvents.regionId), viewer?.regionId ? eq(communityEvents.regionId, viewer.regionId) : sql`false`, invited),
+    );
   }
 
   private async counts(ids: string[]) {
@@ -85,8 +98,13 @@ export class EventsService implements OnModuleInit {
 
   private async present(e: Event, c?: { going: number; interested: number; waitlist: number }) {
     const going = c?.going ?? 0;
+    const next = nextOccurrence(e) ?? { startsAt: e.startsAt, endsAt: e.endsAt };
     return {
       ...e,
+      // A weekly event shows its next meeting; seriesStartsAt is the first one.
+      seriesStartsAt: e.startsAt,
+      startsAt: next.startsAt,
+      endsAt: next.endsAt,
       coverUrl: await this.media.url(e.coverKey),
       going,
       interested: c?.interested ?? 0,
@@ -95,8 +113,13 @@ export class EventsService implements OnModuleInit {
     };
   }
 
-  async list(q: { from?: Date; to?: Date; templeId?: string; regionId?: string; kind?: string; lat?: number; lng?: number; radiusKm: number; limit: number; offset: number }) {
+  async list(
+    q: { from?: Date; to?: Date; templeId?: string; regionId?: string; kind?: string; lat?: number; lng?: number; radiusKm: number; limit: number; offset: number },
+    viewer?: { id: string; regionId: string | null } | null,
+  ) {
     const near = q.lat !== undefined && q.lng !== undefined;
+    const from = q.from ?? new Date();
+    const weekly = and(eq(communityEvents.recurrence, 'weekly'), or(isNull(communityEvents.recurrenceUntil), gte(communityEvents.recurrenceUntil, localDate('UTC', from))));
     const rows = await this.db
       .select()
       .from(communityEvents)
@@ -104,8 +127,9 @@ export class EventsService implements OnModuleInit {
         and(
           visible,
           isNull(communityEvents.cancelledAt),
-          gte(communityEvents.endsAt, q.from ?? new Date()),
-          q.to ? lt(communityEvents.startsAt, q.to) : undefined,
+          this.audienceWhere(viewer),
+          or(gte(communityEvents.endsAt, from), weekly),
+          q.to ? or(lt(communityEvents.startsAt, q.to), eq(communityEvents.recurrence, 'weekly')) : undefined,
           q.templeId ? eq(communityEvents.templeId, q.templeId) : undefined,
           q.regionId ? eq(communityEvents.regionId, q.regionId) : undefined,
           q.kind ? eq(communityEvents.kind, q.kind as never) : undefined,
@@ -118,7 +142,8 @@ export class EventsService implements OnModuleInit {
       .limit(q.limit)
       .offset(q.offset);
     const counts = await this.counts(rows.map((r) => r.id));
-    return Promise.all(rows.map((r) => this.present(r, counts.get(r.id))));
+    const shown = await Promise.all(rows.filter((r) => nextOccurrence(r, from)).map((r) => this.present(r, counts.get(r.id))));
+    return shown.filter((e) => !q.to || e.startsAt < q.to).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   }
 
   private async row(idOrSlug: string) {
@@ -127,10 +152,34 @@ export class EventsService implements OnModuleInit {
     return e;
   }
 
-  async get(idOrSlug: string, userId?: string) {
+  async get(idOrSlug: string, viewer?: { id: string; regionId: string | null; role?: string } | null) {
     const e = await this.row(idOrSlug);
-    const mine = userId ? (await this.db.select().from(eventRsvps).where(and(eq(eventRsvps.eventId, e.id), eq(eventRsvps.userId, userId))))[0] : undefined;
-    return { ...(await this.present(e, (await this.counts([e.id])).get(e.id))), myRsvp: mine ?? null };
+    const userId = viewer?.id;
+    const [mine, invite, updates] = await Promise.all([
+      userId ? this.db.select().from(eventRsvps).where(and(eq(eventRsvps.eventId, e.id), eq(eventRsvps.userId, userId))).then((r) => r[0]) : undefined,
+      userId ? this.db.select().from(eventInvites).where(and(eq(eventInvites.eventId, e.id), eq(eventInvites.userId, userId))).then((r) => r[0]) : undefined,
+      this.updates(e.id),
+    ]);
+    const staff = viewer?.role !== undefined && viewer.role !== 'user';
+    if (e.inviteOnly && !invite && !staff) throw new NotFoundException('Event not found');
+    return { ...(await this.present(e, (await this.counts([e.id])).get(e.id))), myRsvp: mine ?? null, myInvite: invite ? this.inviteView(invite) : null, updates };
+  }
+
+  /** News posted on the event, newest first. */
+  async updates(eventId: string) {
+    const rows = await this.db
+      .select({ id: eventUpdates.id, body: eventUpdates.body, imageKey: eventUpdates.imageKey, createdAt: eventUpdates.createdAt })
+      .from(eventUpdates)
+      .where(eq(eventUpdates.eventId, eventId))
+      .orderBy(desc(eventUpdates.createdAt))
+      .limit(100);
+    return this.media.withUrls(rows);
+  }
+
+  /** An invite as its holder sees it (no reviewer ids). */
+  inviteView(i: typeof eventInvites.$inferSelect) {
+    const { reviewedBy: _r, invitedBy: _i, ...rest } = i;
+    return rest;
   }
 
   async ics(idOrSlug: string, locale: Locale, webUrl: string) {
@@ -145,7 +194,7 @@ export class EventsService implements OnModuleInit {
   async rsvp(userId: string, idOrSlug: string, b: { status: Exclude<RsvpStatus, 'waitlist'>; guests: number; reminderMinutes: number | null }) {
     const e = await this.row(idOrSlug);
     if (e.cancelledAt) throw new ConflictException('This event was cancelled');
-    if (e.endsAt.getTime() < Date.now()) throw new ConflictException('This event has ended');
+    if (!nextOccurrence(e)) throw new ConflictException('This event has ended');
     const guests = b.status === 'going' ? b.guests : 0;
     const result = await this.db.transaction(async (tx) => {
       // Serialise RSVPs per event so two people can't take the last seat.
@@ -212,7 +261,9 @@ export class EventsService implements OnModuleInit {
 
   private async schedule(e: Event, r: typeof eventRsvps.$inferSelect) {
     if (r.reminderMinutes === null || !['going', 'interested'].includes(r.status) || e.cancelledAt) return false;
-    const fireAt = new Date(e.startsAt.getTime() - r.reminderMinutes * 60_000);
+    const next = nextOccurrence(e);
+    if (!next) return false;
+    const fireAt = new Date(next.startsAt.getTime() - r.reminderMinutes * 60_000);
     if (fireAt.getTime() - Date.now() > 26 * 3600_000) return false; // the hourly planner queues it later
     return this.reminders.schedule('events.reminder', `${e.id}-${r.userId}`, fireAt, { eventId: e.id, userId: r.userId });
   }
@@ -223,7 +274,14 @@ export class EventsService implements OnModuleInit {
       .select({ e: communityEvents, r: eventRsvps })
       .from(eventRsvps)
       .innerJoin(communityEvents, eq(communityEvents.id, eventRsvps.eventId))
-      .where(and(visible, isNull(communityEvents.cancelledAt), gt(communityEvents.startsAt, sql`now()`), lt(communityEvents.startsAt, sql`now() + interval '27 hours'`), inArray(eventRsvps.status, ['going', 'interested'])));
+      .where(
+        and(
+          visible,
+          isNull(communityEvents.cancelledAt),
+          or(and(gt(communityEvents.startsAt, sql`now()`), lt(communityEvents.startsAt, sql`now() + interval '27 hours'`)), eq(communityEvents.recurrence, 'weekly')),
+          inArray(eventRsvps.status, ['going', 'interested']),
+        ),
+      );
     let queued = 0;
     for (const { e, r } of soon) if (await this.schedule(e, r)) queued++;
     return queued;
@@ -237,10 +295,82 @@ export class EventsService implements OnModuleInit {
       .innerJoin(communityEvents, eq(communityEvents.id, eventRsvps.eventId))
       .where(and(eq(eventRsvps.eventId, eventId), eq(eventRsvps.userId, userId)));
     if (!row || row.e.cancelledAt || row.e.status !== 'published' || !['going', 'interested'].includes(row.r.status) || row.r.reminderMinutes === null) return;
-    if (Math.abs(row.e.startsAt.getTime() - row.r.reminderMinutes * 60_000 - fireAt.getTime()) > 60_000) return; // time changed: another job is planned
+    const next = nextOccurrence(row.e, fireAt);
+    if (!next || Math.abs(next.startsAt.getTime() - row.r.reminderMinutes * 60_000 - fireAt.getTime()) > 60_000) return; // time changed: another job is planned
     const [u] = await this.db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId));
-    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: u?.timezone ?? row.e.timezone }).format(row.e.startsAt);
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: u?.timezone ?? row.e.timezone }).format(next.startsAt);
     await this.notifications.notifyUser(userId, { category: 'community', titleKey: 'community.event_reminder_title', bodyKey: 'community.event_reminder_body', args: { event: row.e.title, time }, data: { type: 'event', eventId } });
+  }
+
+  // ---------- broadcasts (sadhay to the division, onusthan to invitees) ----------
+
+  /** Queue the next hour's sadhay and onusthan pushes (job ids carry the time, so re-planning is harmless). */
+  async planBroadcasts(now = new Date()) {
+    const rows = await this.db
+      .select()
+      .from(communityEvents)
+      .where(
+        and(
+          visible,
+          isNull(communityEvents.cancelledAt),
+          inArray(communityEvents.kind, ['sadhay', 'onusthan']),
+          or(and(gt(communityEvents.startsAt, now), lt(communityEvents.startsAt, new Date(now.getTime() + 74 * 3_600_000))), eq(communityEvents.recurrence, 'weekly')),
+        ),
+      );
+    let queued = 0;
+    for (const e of rows) {
+      const next = nextOccurrence(e, now);
+      if (!next) continue;
+      for (const { stage, at } of broadcastStages(e.kind, next.startsAt, e.timezone)) {
+        const ahead = at.getTime() - now.getTime();
+        if (ahead < -5 * 60_000 || ahead > 75 * 60_000) continue;
+        if (await this.reminders.schedule('events.broadcast', `${e.id}-${stage}`, at, { eventId: e.id, stage, startsAt: next.startsAt.toISOString() })) queued++;
+      }
+    }
+    return queued;
+  }
+
+  /** Who a broadcast goes to: a sadhay's division (everyone, if none is set); an onusthan's invitees who haven't declined. */
+  private async audience(e: Event): Promise<string[]> {
+    if (e.kind === 'onusthan') {
+      const rows = await this.db
+        .select({ userId: eventInvites.userId })
+        .from(eventInvites)
+        .where(and(eq(eventInvites.eventId, e.id), ne(eventInvites.status, 'declined')));
+      return rows.map((r) => r.userId);
+    }
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.disabled, false), eq(users.platformStaff, false), e.regionId ? eq(users.regionId, e.regionId) : undefined));
+    return rows.map((r) => r.id);
+  }
+
+  /** Send one stage's push, only if the event is still on at that time. */
+  async broadcast(eventId: string, stage: BroadcastStage, startsAt: Date) {
+    const [e] = await this.db.select().from(communityEvents).where(eq(communityEvents.id, eventId));
+    if (!e || e.cancelledAt || e.status !== 'published') return 'off';
+    const next = nextOccurrence(e, new Date(startsAt.getTime() - 60_000));
+    if (!next || Math.abs(next.startsAt.getTime() - startsAt.getTime()) > 60_000) return 'stale';
+    const category = e.kind === 'onusthan' ? 'onusthan' : 'sadhay';
+    let sent = 0;
+    for (const userId of await this.audience(e)) {
+      const [u] = await this.db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId));
+      const tz = u?.timezone ?? e.timezone;
+      const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(next.startsAt);
+      const date = localDate(tz, next.startsAt);
+      const status = await this.notifications
+        .notifyUser(userId, {
+          category,
+          titleKey: `events.${category}_${stage}_title`,
+          bodyKey: `events.${category}_${stage}_body`,
+          args: { event: e.title, time, date, venue: e.venue ?? e.address ?? '' },
+          data: { type: 'event', eventId: e.id, deepLink: `/events/${e.id}` },
+        })
+        .catch(() => 'failed');
+      if (status === 'sent' || status === 'logged') sent++;
+    }
+    return sent;
   }
 
   // ---------- admin ----------

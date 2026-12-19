@@ -1,11 +1,21 @@
-import { doublePrecision, index, integer, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, doublePrecision, index, integer, jsonb, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { LocalizedText } from '../../common/localized.js';
 import { id, localized, table, timestamps } from '../../db/columns.js';
 import { contentColumns } from '../../db/content-columns.js';
 import { regions, users } from '../../db/core.schema.js';
 import { temples } from '../temples/temples.schema.js';
 
-export const EVENT_KINDS = ['satsang', 'kirtan', 'festival', 'class', 'seva', 'retreat', 'other'] as const;
+/**
+ * sadhay: the regular (often weekly) gathering of a division, announced to everyone in it.
+ * onusthan: a programme with a timeline, poster, updates, invitations and contributions (chada).
+ */
+export const EVENT_KINDS = ['sadhay', 'onusthan', 'satsang', 'kirtan', 'festival', 'class', 'seva', 'retreat', 'other'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
+export const RECURRENCE = ['none', 'weekly'] as const;
+export type Recurrence = (typeof RECURRENCE)[number];
+
+/** One step of a programme: a time (local HH:MM, optional date for multi-day ones) and what happens. */
+export type TimelineItem = { date?: string | null; time: string; title: LocalizedText; description?: LocalizedText | null };
 
 /** A community event (satsang, kirtan, class, seva) with RSVPs; no puja procedures. */
 export const communityEvents = table(
@@ -29,7 +39,18 @@ export const communityEvents = table(
     onlineUrl: text(),
     /** Seats including guests; null = unlimited. */
     capacity: integer(),
+    /** The poster or cover image. */
     coverKey: text(),
+    /** weekly = repeats every 7 days from startsAt (until recurrenceUntil, if set). */
+    recurrence: text().$type<Recurrence>().notNull().default('none'),
+    recurrenceUntil: date({ mode: 'string' }),
+    timeline: jsonb().$type<TimelineItem[]>().notNull().default([]),
+    /** Only invited people see it (otherwise it is listed like any event). */
+    inviteOnly: boolean().notNull().default(false),
+    /** What each invitee is asked to contribute (minor units); null = no contribution. */
+    contributionAmount: bigint({ mode: 'number' }),
+    currency: text().notNull().default('BDT'),
+    contributionNote: localized(),
     cancelledAt: timestamp({ withTimezone: true }),
     cancelReason: text(),
     ...contentColumns(),
@@ -56,4 +77,56 @@ export const eventRsvps = table(
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index().on(t.userId), index().on(t.eventId, t.status, t.createdAt)],
+);
+
+/** News posted on an event page (onusthan updates); invitees and RSVPs get a push. */
+export const eventUpdates = table(
+  'event_updates',
+  {
+    id: id(),
+    eventId: uuid()
+      .notNull()
+      .references(() => communityEvents.id, { onDelete: 'cascade' }),
+    body: localized().notNull(),
+    imageKey: text(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.eventId, t.createdAt)],
+);
+
+export const INVITE_STATUS = ['invited', 'accepted', 'declined'] as const;
+export type InviteStatus = (typeof INVITE_STATUS)[number];
+/** none: nothing sent yet; submitted: the invitee reported a payment; confirmed by an admin; rejected; waived. */
+export const CONTRIBUTION_STATUS = ['none', 'submitted', 'confirmed', 'rejected', 'waived'] as const;
+export type ContributionStatus = (typeof CONTRIBUTION_STATUS)[number];
+
+/** A person invited to an event, and their contribution (chada) toward it. */
+export const eventInvites = table(
+  'event_invites',
+  {
+    eventId: uuid()
+      .notNull()
+      .references(() => communityEvents.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text().$type<InviteStatus>().notNull().default('invited'),
+    invitedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** This person's share (minor units); null = none asked. */
+    contributionAmount: bigint({ mode: 'number' }),
+    contributionStatus: text().$type<ContributionStatus>().notNull().default('none'),
+    paidAmount: bigint({ mode: 'number' }),
+    method: text(),
+    transactionId: text(),
+    payerAccount: text(),
+    paidOn: date({ mode: 'string' }),
+    submittedAt: timestamp({ withTimezone: true }),
+    reviewedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewNote: text(),
+    respondedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index().on(t.userId), index().on(t.eventId, t.contributionStatus)],
 );

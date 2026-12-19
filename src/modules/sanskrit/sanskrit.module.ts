@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Module, Param, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import { CurrentUser, Public } from '@nestjs/authentication';
+import { CurrentUser, Authenticate } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import { SyncRegistry, type SyncPushResult } from '../sync/sync.registry.js';
 import type { AuthUser } from '../users/user.types.js';
-import { sanskritCourses, sanskritExercises, sanskritLessons, sanskritTests, sanskritUnits, sanskritWords } from './sanskrit.schema.js';
+import { COURSE_SUBJECTS, type CourseSubject, sanskritCourses, sanskritExercises, sanskritLessons, sanskritTests, sanskritUnits, sanskritWords } from './sanskrit.schema.js';
 import {
   answerSchema,
   courseSchema,
@@ -26,6 +26,7 @@ import {
   wordSchema,
 } from './sanskrit.schemas.js';
 import { SanskritService } from './sanskrit.service.js';
+import { PremiumFeature, PremiumOpen } from '../premium/premium.decorator.js';
 
 const CoursesAdmin = createAdminCrudController({
   path: 'sanskrit/courses',
@@ -107,14 +108,18 @@ const WordsAdmin = createAdminCrudController({
 });
 
 @ApiTags('sanskrit')
-@Public()
+@Authenticate({ optional: true })
+@Can.Anyone()
+@PremiumFeature('sanskrit')
 @Controller('sanskrit')
 export class SanskritPublicController {
   constructor(private readonly sanskrit: SanskritService) {}
 
+  /** Published courses; ?subject=hindi for the Hindi ones. */
   @Get('courses')
-  courses() {
-    return this.sanskrit.courses();
+  async courses(@Query({ schema: z.object({ subject: z.enum(COURSE_SUBJECTS).optional() }) }) q: { subject?: CourseSubject }) {
+    const all = await this.sanskrit.courses();
+    return q.subject ? all.filter((c) => c.subject === q.subject) : all;
   }
 
   @Get('courses/:slug')
@@ -127,6 +132,7 @@ export class SanskritPublicController {
     return this.sanskrit.wordOfDay(q.date ?? localDate('Asia/Dhaka'));
   }
 
+  @PremiumOpen()
   @Get('certificates/:code/verify')
   verify(@Param('code', { schema: z.string().regex(/^[A-Za-z0-9]{6,20}$/) }) code: string) {
     return this.sanskrit.verify(code);
@@ -136,6 +142,7 @@ export class SanskritPublicController {
 @ApiTags('sanskrit')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('sanskrit')
 @Controller('sanskrit')
 export class SanskritUserController {
   constructor(private readonly sanskrit: SanskritService) {}

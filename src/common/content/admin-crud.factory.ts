@@ -12,6 +12,7 @@ import {
   type Type,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ApiTags } from '@nestjs/swagger';
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -110,7 +111,11 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
   @ApiTags(`admin:${module}`)
   @Controller(`admin/${opts.path}`)
   class AdminCrudController {
-    constructor(@Inject(ContentService) readonly content: ContentService, @Inject(ContentRegistry) registry: ContentRegistry) {
+    constructor(
+      @Inject(ContentService) readonly content: ContentService,
+      @Inject(ContentRegistry) registry: ContentRegistry,
+      @Inject(EventEmitter2) readonly events: EventEmitter2,
+    ) {
       registry.register({
         entityType: opts.entityType,
         module,
@@ -164,7 +169,14 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @Post()
     @AdminAccess(module, 'write')
     async create(@Body({ schema: opts.create }) body: z.infer<C>, @CurrentUser() user: AuthUser) {
-      return this.content.create(opts.table as never, opts.entityType, await prepare(body), user);
+      const row = await this.content.create(opts.table as never, opts.entityType, await prepare(body), user);
+      await this.saved(row, 'create');
+      return row;
+    }
+
+    /** Lets other modules react to an admin edit (e.g. a membership type's fee). Never fails the write. */
+    async saved(row: unknown, op: 'create' | 'update') {
+      await this.events.emitAsync('content.saved', { entityType: opts.entityType, op, row }).catch(() => undefined);
     }
 
     @Post('import')
@@ -199,7 +211,9 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       @Body({ schema: updateSchema }) body: z.infer<U>,
       @CurrentUser() user: AuthUser,
     ) {
-      return this.content.update(opts.table as never, opts.entityType, module, id, await prepare(body), user);
+      const row = await this.content.update(opts.table as never, opts.entityType, module, id, await prepare(body), user);
+      await this.saved(row, 'update');
+      return row;
     }
 
     @Delete(':id')

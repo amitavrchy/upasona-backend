@@ -26,6 +26,10 @@ const PUBLIC = {
   languages: pandits.languages,
   services: pandits.services,
   city: pandits.city,
+  serviceArea: pandits.serviceArea,
+  requirements: pandits.requirements,
+  unavailableDates: pandits.unavailableDates,
+  regionId: pandits.regionId,
   country: pandits.country,
   serviceRadiusKm: pandits.serviceRadiusKm,
   timezone: pandits.timezone,
@@ -125,7 +129,7 @@ export class PanditsService implements OnModuleInit {
       .from(panditBookings)
       .where(and(eq(panditBookings.panditId, p.id), eq(panditBookings.status, 'accepted'), lt(panditBookings.startsAt, to), gt(panditBookings.endsAt, from)))
       .orderBy(asc(panditBookings.startsAt));
-    return { timezone: p.timezone, weeklyHours: p.weeklyHours, acceptingBookings: p.acceptingBookings, busy };
+    return { timezone: p.timezone, weeklyHours: p.weeklyHours, acceptingBookings: p.acceptingBookings, unavailableDates: p.unavailableDates, busy };
   }
 
   // ---------- booking ----------
@@ -157,6 +161,7 @@ export class PanditsService implements OnModuleInit {
     const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
     if (startsAt.getTime() < Date.now() + 2 * 3600_000) throw new BadRequestException('Book at least 2 hours ahead');
     if (startsAt.getTime() > Date.now() + 180 * 86_400_000) throw new BadRequestException('Book at most 180 days ahead');
+    if (p.unavailableDates.includes(b.date)) throw new BadRequestException('The pandit is away on this date');
     if (!withinHours(p.weeklyHours, b.date, b.startTime, service.durationMinutes)) throw new BadRequestException('Outside the pandit’s hours');
     if ((await this.overlap(p.id, startsAt, endsAt)).length) throw new ConflictException('That time is already booked');
     const [{ open }] = await this.db

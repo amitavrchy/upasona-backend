@@ -6,7 +6,15 @@ import type { LevelConfig } from '../../modules/pranayam/pranayam.schema.js';
 export const L = (bn: string, en: string, hi?: string): LocalizedText => (hi ? { bn, en, hi } : { bn, en });
 
 export const REGIONS = [
-  { code: 'bd', name: L('বাংলাদেশ (ঢাকা)', 'Bangladesh (Dhaka)', 'बांग्लादेश (ढाका)'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 23.8103, longitude: 90.4125, isDefault: true },
+  // Bangladesh's eight divisions: a sadhay is announced to one division, and members pick theirs.
+  { code: 'bd', name: L('ঢাকা বিভাগ', 'Dhaka Division', 'ढाका संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 23.8103, longitude: 90.4125, isDefault: true },
+  { code: 'bd-ctg', name: L('চট্টগ্রাম বিভাগ', 'Chattogram Division', 'चट्टग्राम संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 22.3569, longitude: 91.7832, isDefault: false },
+  { code: 'bd-raj', name: L('রাজশাহী বিভাগ', 'Rajshahi Division', 'राजशाही संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 24.3745, longitude: 88.6042, isDefault: false },
+  { code: 'bd-khu', name: L('খুলনা বিভাগ', 'Khulna Division', 'खुलना संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 22.8456, longitude: 89.5403, isDefault: false },
+  { code: 'bd-bar', name: L('বরিশাল বিভাগ', 'Barishal Division', 'बरिशाल संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 22.701, longitude: 90.3535, isDefault: false },
+  { code: 'bd-syl', name: L('সিলেট বিভাগ', 'Sylhet Division', 'सिलहट संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 24.8949, longitude: 91.8687, isDefault: false },
+  { code: 'bd-ran', name: L('রংপুর বিভাগ', 'Rangpur Division', 'रंगपुर संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 25.7439, longitude: 89.2752, isDefault: false },
+  { code: 'bd-mym', name: L('ময়মনসিংহ বিভাগ', 'Mymensingh Division', 'मयमनसिंह संभाग'), country: 'BD', timezone: 'Asia/Dhaka', latitude: 24.7471, longitude: 90.4203, isDefault: false },
   { code: 'in-kol', name: L('ভারত (কলকাতা)', 'India (Kolkata)', 'भारत (कोलकाता)'), country: 'IN', timezone: 'Asia/Kolkata', latitude: 22.5726, longitude: 88.3639, isDefault: false },
 ];
 
@@ -236,10 +244,50 @@ export const ISHA_VERSES = [
 ];
 
 export const DAILY_MANTRAS = [
-  { sanskrit: 'ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं भर्गो देवस्य धीमहि धियो यो नः प्रचोदयात् ॥', transliteration: { bn: 'ওঁ ভূর্ভুবঃ স্বঃ তৎসবিতুর্বরেণ্যং ভর্গো দেবস্য ধীমহি ধিয়ো যো নঃ প্রচোদয়াৎ', en: 'om bhūr bhuvaḥ svaḥ tat savitur vareṇyaṁ bhargo devasya dhīmahi dhiyo yo naḥ pracodayāt' }, meaning: L('আমরা সেই বরণীয় দিব্য জ্যোতির ধ্যান করি; তিনি আমাদের বুদ্ধিকে প্রেরণা দিন। (ঋগ্বেদ ৩.৬২.১০)', 'We meditate on the adorable radiance of the divine; may it inspire our understanding. (Rigveda 3.62.10)') },
-  { sanskrit: 'ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम् । उर्वारुकमिव बन्धनान्मृत्योर्मुक्षीय मामृतात् ॥', transliteration: { bn: 'ওঁ ত্র্যম্বকং যজামহে সুগন্ধিং পুষ্টিবর্ধনম্। উর্বারুকমিব বন্ধনান্মৃত্যোর্মুক্ষীয় মামৃতাৎ॥', en: 'om tryambakaṁ yajāmahe sugandhiṁ puṣṭi-vardhanam, urvārukam iva bandhanān mṛtyor mukṣīya māmṛtāt' }, meaning: L('আমরা ত্রিনয়নকে উপাসনা করি, যিনি সুগন্ধময় ও পুষ্টিবর্ধক। পাকা ফল যেমন বোঁটা থেকে মুক্ত হয়, তেমনি মৃত্যু থেকে মুক্ত করো, অমৃত থেকে নয়। (ঋগ্বেদ ৭.৫৯.১২)', 'We worship the three-eyed one, fragrant and nourishing. As a ripe fruit is freed from its stem, free us from death, not from immortality. (Rigveda 7.59.12)') },
-  { sanskrit: 'सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः । सर्वे भद्राणि पश्यन्तु मा कश्चिद्दुःखभाग्भवेत् ॥', transliteration: { bn: 'সর্বে ভবন্তু সুখিনঃ সর্বে সন্তু নিরাময়াঃ। সর্বে ভদ্রাণি পশ্যন্তু মা কশ্চিদ্দুঃখভাগ্ভবেৎ॥', en: 'sarve bhavantu sukhinaḥ sarve santu nirāmayāḥ, sarve bhadrāṇi paśyantu mā kaścid duḥkha-bhāg bhavet' }, meaning: L('সকলে সুখী হোক, সকলে নীরোগ হোক, সকলে মঙ্গল দেখুক, কেউ যেন দুঃখ না পায়।', 'May all be happy, may all be free from illness, may all see what is good, may no one suffer.') },
-  { sanskrit: 'ॐ पूर्णमदः पूर्णमिदं पूर्णात्पूर्णमुदच्यते । पूर्णस्य पूर्णमादाय पूर्णमेवावशिष्यते ॥', transliteration: { bn: 'ওঁ পূর্ণমদঃ পূর্ণমিদং পূর্ণাৎপূর্ণমুদচ্যতে। পূর্ণস্য পূর্ণমাদায় পূর্ণমেবাবশিষ্যতে॥', en: 'om pūrṇam adaḥ pūrṇam idaṁ pūrṇāt pūrṇam udacyate, pūrṇasya pūrṇam ādāya pūrṇam evāvaśiṣyate' }, meaning: L('ওটি পূর্ণ, এটি পূর্ণ; পূর্ণ থেকে পূর্ণ উদিত হয়। পূর্ণ থেকে পূর্ণ নিলেও পূর্ণই অবশিষ্ট থাকে। (ঈশোপনিষদ শান্তিপাঠ)', 'That is whole, this is whole; from the whole the whole arises. Taking the whole from the whole, the whole remains. (Isha Upanishad invocation)') },
+  { title: L('গায়ত্রী মন্ত্র', 'Gayatri Mantra', 'गायत्री मंत्र'), sanskrit: 'ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं भर्गो देवस्य धीमहि धियो यो नः प्रचोदयात् ॥', transliteration: { bn: 'ওঁ ভূর্ভুবঃ স্বঃ তৎসবিতুর্বরেণ্যং ভর্গো দেবস্য ধীমহি ধিয়ো যো নঃ প্রচোদয়াৎ', en: 'om bhūr bhuvaḥ svaḥ tat savitur vareṇyaṁ bhargo devasya dhīmahi dhiyo yo naḥ pracodayāt' }, meaning: L('আমরা সেই বরণীয় দিব্য জ্যোতির ধ্যান করি; তিনি আমাদের বুদ্ধিকে প্রেরণা দিন। (ঋগ্বেদ ৩.৬২.১০)', 'We meditate on the adorable radiance of the divine; may it inspire our understanding. (Rigveda 3.62.10)') },
+  { title: L('মহামৃত্যুঞ্জয় মন্ত্র', 'Mahamrityunjaya Mantra', 'महामृत्युंजय मंत्र'), sanskrit: 'ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम् । उर्वारुकमिव बन्धनान्मृत्योर्मुक्षीय मामृतात् ॥', transliteration: { bn: 'ওঁ ত্র্যম্বকং যজামহে সুগন্ধিং পুষ্টিবর্ধনম্। উর্বারুকমিব বন্ধনান্মৃত্যোর্মুক্ষীয় মামৃতাৎ॥', en: 'om tryambakaṁ yajāmahe sugandhiṁ puṣṭi-vardhanam, urvārukam iva bandhanān mṛtyor mukṣīya māmṛtāt' }, meaning: L('আমরা ত্রিনয়নকে উপাসনা করি, যিনি সুগন্ধময় ও পুষ্টিবর্ধক। পাকা ফল যেমন বোঁটা থেকে মুক্ত হয়, তেমনি মৃত্যু থেকে মুক্ত করো, অমৃত থেকে নয়। (ঋগ্বেদ ৭.৫৯.১২)', 'We worship the three-eyed one, fragrant and nourishing. As a ripe fruit is freed from its stem, free us from death, not from immortality. (Rigveda 7.59.12)') },
+  { title: L('শান্তি মন্ত্র', 'Peace Mantra', 'शांति मंत्र'), sanskrit: 'सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः । सर्वे भद्राणि पश्यन्तु मा कश्चिद्दुःखभाग्भवेत् ॥', transliteration: { bn: 'সর্বে ভবন্তু সুখিনঃ সর্বে সন্তু নিরাময়াঃ। সর্বে ভদ্রাণি পশ্যন্তু মা কশ্চিদ্দুঃখভাগ্ভবেৎ॥', en: 'sarve bhavantu sukhinaḥ sarve santu nirāmayāḥ, sarve bhadrāṇi paśyantu mā kaścid duḥkha-bhāg bhavet' }, meaning: L('সকলে সুখী হোক, সকলে নীরোগ হোক, সকলে মঙ্গল দেখুক, কেউ যেন দুঃখ না পায়।', 'May all be happy, may all be free from illness, may all see what is good, may no one suffer.') },
+  { title: L('পূর্ণমদঃ শান্তিপাঠ', 'Purnamadah Invocation', 'पूर्णमदः शान्तिपाठ'), sanskrit: 'ॐ पूर्णमदः पूर्णमिदं पूर्णात्पूर्णमुदच्यते । पूर्णस्य पूर्णमादाय पूर्णमेवावशिष्यते ॥', transliteration: { bn: 'ওঁ পূর্ণমদঃ পূর্ণমিদং পূর্ণাৎপূর্ণমুদচ্যতে। পূর্ণস্য পূর্ণমাদায় পূর্ণমেবাবশিষ্যতে॥', en: 'om pūrṇam adaḥ pūrṇam idaṁ pūrṇāt pūrṇam udacyate, pūrṇasya pūrṇam ādāya pūrṇam evāvaśiṣyate' }, meaning: L('ওটি পূর্ণ, এটি পূর্ণ; পূর্ণ থেকে পূর্ণ উদিত হয়। পূর্ণ থেকে পূর্ণ নিলেও পূর্ণই অবশিষ্ট থাকে। (ঈশোপনিষদ শান্তিপাঠ)', 'That is whole, this is whole; from the whole the whole arises. Taking the whole from the whole, the whole remains. (Isha Upanishad invocation)') },
+];
+
+/** Bedtime (shayan) mantras, pushed at night. */
+export const NIGHT_MANTRAS = [
+  {
+    slot: 'night' as const,
+    title: L('শয়ন মন্ত্র (শিবসংকল্প)', 'Bedtime Mantra (Shivasankalpa)', 'शयन मंत्र (शिवसंकल्प)'),
+    sanskrit: 'सुषारथिरश्वानिव यन्मनुष्यान्नेनीयतेऽभीशुभिर्वाजिन इव । हृत्प्रतिष्ठं यदजिरं जविष्ठं तन्मे मनः शिवसङ्कल्पमस्तु ॥',
+    transliteration: { bn: 'সুষারথিরশ্বানিব যন্মনুষ্যান্নেনীয়তেঽভীশুভির্বাজিন ইব। হৃৎপ্রতিষ্ঠং যদজিরং জবিষ্ঠং তন্মে মনঃ শিবসঙ্কল্পমস্তু॥', en: 'suṣārathir aśvān iva yan manuṣyān nenīyate ’bhīśubhir vājina iva, hṛt-pratiṣṭhaṁ yad ajiraṁ javiṣṭhaṁ tan me manaḥ śiva-saṅkalpam astu' },
+    meaning: L('দক্ষ সারথি যেমন লাগাম দিয়ে ঘোড়াকে চালায়, তেমনি যে মন মানুষকে চালিত করে; যা হৃদয়ে প্রতিষ্ঠিত, অজর ও অতি দ্রুতগামী, আমার সেই মন শুভ সংকল্পময় হোক। (যজুর্বেদ ৩৪.৬)', 'As a good charioteer guides horses with the reins, the mind guides people; seated in the heart, ageless and swiftest: may that mind of mine be filled with good resolve. (Yajurveda 34.6)'),
+  },
+];
+
+/**
+ * Membership types: committee members and followers are added by admins with their own monthly
+ * dues; general members (sodosso) all pay one fee, and everyone who signs up to the app joins as one.
+ * Fees are demo values in paisa.
+ */
+export const MEMBERSHIP_TIERS = [
+  { code: 'sangothonik', name: L('সাংগঠনিক', 'Organisational', 'संगठनात्मक'), description: L('সংগঠনের দায়িত্বপ্রাপ্ত সদস্য; চাঁদা সদস্যভেদে নির্ধারিত।', 'Office-bearing member; dues set per member.'), monthlyFee: 50000, uniformFee: false, openForApplication: false, sortOrder: 0 },
+  { code: 'onushari', name: L('অনুসারী', 'Follower', 'अनुयायी'), description: L('নিয়মিত অনুসারী; চাঁদা সদস্যভেদে নির্ধারিত।', 'Regular follower; dues set per member.'), monthlyFee: 20000, uniformFee: false, openForApplication: false, sortOrder: 1 },
+  { code: 'sodosso', name: L('সদস্য', 'Member', 'सदस्य'), description: L('সাধারণ সদস্য; সবার মাসিক চাঁদা একই। চাঁদা দিলে প্রিমিয়াম সুবিধা।', 'General member; everyone pays the same monthly dues, which unlock premium.'), monthlyFee: 10000, uniformFee: true, openForApplication: true, sortOrder: 2 },
+];
+
+/** The daily conduct tracker (dainik jibonachoron), column by column as on the printed sheet. */
+export const CONDUCT_ITEMS: { key: string; name: LocalizedText; groupName?: LocalizedText; icon: string; timeOfDay: 'morning' | 'day' | 'evening' | 'any' }[] = [
+  { key: 'morning_mantra', name: L('প্রাতঃকালীন মন্ত্র', 'Morning mantra', 'प्रातःकालीन मंत्र'), icon: 'wb_twilight', timeOfDay: 'morning' },
+  { key: 'yoga', name: L('যোগাভ্যাস', 'Yoga practice', 'योगाभ्यास'), icon: 'self_improvement', timeOfDay: 'morning' },
+  { key: 'sandhya_morning', name: L('সন্ধ্যোপাসনা · প্রাতঃকাল', 'Sandhya · morning', 'संध्योपासना · प्रातःकाल'), groupName: L('ব্রহ্মযজ্ঞ', 'Brahmayajna', 'ब्रह्मयज्ञ'), icon: 'light_mode', timeOfDay: 'morning' },
+  { key: 'sandhya_evening', name: L('সন্ধ্যোপাসনা · সায়ংকাল', 'Sandhya · evening', 'संध्योपासना · सायंकाल'), groupName: L('ব্রহ্মযজ্ঞ', 'Brahmayajna', 'ब्रह्मयज्ञ'), icon: 'nights_stay', timeOfDay: 'evening' },
+  { key: 'swadhyay', name: L('স্বাধ্যায়', 'Swadhyay (study)', 'स्वाध्याय'), groupName: L('ব্রহ্মযজ্ঞ', 'Brahmayajna', 'ब्रह्मयज्ञ'), icon: 'menu_book', timeOfDay: 'any' },
+  { key: 'devayajna_morning', name: L('দেবযজ্ঞ · প্রাতঃকাল', 'Devayajna · morning', 'देवयज्ञ · प्रातःकाल'), groupName: L('দেবযজ্ঞ', 'Devayajna', 'देवयज्ञ'), icon: 'local_fire_department', timeOfDay: 'morning' },
+  { key: 'devayajna_evening', name: L('দেবযজ্ঞ · সায়ংকাল', 'Devayajna · evening', 'देवयज्ञ · सायंकाल'), groupName: L('দেবযজ্ঞ', 'Devayajna', 'देवयज्ञ'), icon: 'local_fire_department', timeOfDay: 'evening' },
+  { key: 'pitriyajna', name: L('পিতৃযজ্ঞ', 'Pitriyajna (serving parents)', 'पितृयज्ञ'), icon: 'family_restroom', timeOfDay: 'any' },
+  { key: 'aryakriti', name: L('আর্যকৃতি (অতিথিযজ্ঞ · ভূতযজ্ঞ)', 'Aryakriti (guests · all beings)', 'आर्यकृति (अतिथियज्ञ · भूतयज्ञ)'), icon: 'volunteer_activism', timeOfDay: 'any' },
+  { key: 'bath_mantra', name: L('স্নান মন্ত্র', 'Bath mantra', 'स्नान मंत्र'), icon: 'water_drop', timeOfDay: 'morning' },
+  { key: 'meal_morning', name: L('আহারের মন্ত্র · সকাল', 'Meal mantra · morning', 'आहार मंत्र · सुबह'), groupName: L('আহারের মন্ত্র', 'Meal mantra', 'आहार मंत्र'), icon: 'restaurant', timeOfDay: 'morning' },
+  { key: 'meal_noon', name: L('আহারের মন্ত্র · দুপুর', 'Meal mantra · noon', 'आहार मंत्र · दोपहर'), groupName: L('আহারের মন্ত্র', 'Meal mantra', 'आहार मंत्र'), icon: 'restaurant', timeOfDay: 'day' },
+  { key: 'meal_night', name: L('আহারের মন্ত্র · রাত', 'Meal mantra · night', 'आहार मंत्र · रात'), groupName: L('আহারের মন্ত্র', 'Meal mantra', 'आहार मंत्र'), icon: 'restaurant', timeOfDay: 'evening' },
+  { key: 'bedtime_mantra', name: L('শয়ন মন্ত্র', 'Bedtime mantra', 'शयन मंत्र'), icon: 'bedtime', timeOfDay: 'evening' },
 ];
 
 export const MOTIVATION = [

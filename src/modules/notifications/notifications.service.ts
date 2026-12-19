@@ -15,7 +15,7 @@ import { FcmSender, type PushMessage } from './fcm.sender.js';
 import { inRange, localHm } from './quiet-hours.js';
 
 /** Categories the user explicitly scheduled: they ignore quiet hours, windows and the daily cap. */
-const USER_SCHEDULED: NotificationCategory[] = ['upasona', 'upasona_pre_reminder', 'daily_mantra', 'study_reminder', 'festival'];
+const USER_SCHEDULED: NotificationCategory[] = ['upasona', 'upasona_pre_reminder', 'daily_mantra', 'night_mantra', 'study_reminder', 'festival'];
 
 export interface SendOptions extends Omit<PushMessage, 'title' | 'body'> {
   category: NotificationCategory;
@@ -81,7 +81,7 @@ export class NotificationsService {
           eq(notificationLog.userId, userId),
           eq(notificationLog.status, 'sent'),
           gt(notificationLog.createdAt, sql`now() - interval '24 hours'`),
-          sql`${notificationLog.category} not in ('upasona','upasona_pre_reminder','daily_mantra','study_reminder','festival')`,
+          sql`${notificationLog.category} not in ('upasona','upasona_pre_reminder','daily_mantra','night_mantra','study_reminder','festival')`,
         ),
       );
     if (today >= p.maxPerDay) return 'daily_cap';

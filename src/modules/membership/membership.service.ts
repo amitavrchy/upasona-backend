@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { OnEvent } from '@nestjs/event-emitter';
 import { aliasedTable, and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database, Executor } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
@@ -10,6 +11,7 @@ import { toMajor } from '../donations/donations.money.js';
 import { simpleReceiptPdf } from '../donations/donations.receipt.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { RedisCache } from '../../common/redis/redis.module.js';
 import type { AuthUser } from '../users/user.types.js';
 import {
   memberDues,
@@ -24,7 +26,9 @@ import {
   type PaymentMethod,
   type PaymentStatus,
 } from './membership.schema.js';
-import { addMonths, dayOfMonth, laterPeriod, periodOf } from './periods.js';
+import { addMonths, laterPeriod, periodOf } from './periods.js';
+import { localDate } from '../../common/time/dates.js';
+import { premiumState, reminderDue, type PremiumState } from './premium.logic.js';
 
 type Membership = typeof memberships.$inferSelect;
 type Payment = typeof memberPayments.$inferSelect;
@@ -98,6 +102,7 @@ export class MembershipService implements OnModuleInit {
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly scheduler: SchedulerService,
+    private readonly cache: RedisCache,
   ) {}
 
   onModuleInit() {
@@ -348,6 +353,8 @@ export class MembershipService implements OnModuleInit {
           .returning();
         return { payment, expected };
       });
+      // Months under review count as covered: premium keeps going while the payment is checked.
+      await this.cache.del(this.premiumKey(userId));
       return { ...this.paymentView(payment), expectedAmount: expected };
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('This transaction ID has already been submitted');
@@ -469,6 +476,7 @@ export class MembershipService implements OnModuleInit {
       currency: tier.currency,
       duesStartPeriod: input.duesStartPeriod ?? current,
       status: 'active' as const,
+      source: 'admin' as const,
       statusReason: null,
       approvedAt: new Date(),
       approvedBy: adminId,
@@ -477,7 +485,16 @@ export class MembershipService implements OnModuleInit {
     const [prior] = await this.db.select().from(memberships).where(eq(memberships.userId, userId));
     let row: Membership;
     if (prior) {
-      if (['active', 'suspended'].includes(prior.status)) throw new ConflictException(`This person is already a member (${prior.memberNo ?? prior.status})`);
+      // Someone who joined by signing up is moved to the type the admin chose; their paid months stay.
+      const upgrade = prior.source === 'signup' && ['active', 'suspended'].includes(prior.status);
+      if (!upgrade && ['active', 'suspended'].includes(prior.status)) throw new ConflictException(`This person is already a member (${prior.memberNo ?? prior.status})`);
+      if (upgrade) {
+        values.duesStartPeriod = input.duesStartPeriod ?? prior.duesStartPeriod ?? current;
+        await this.db
+          .update(memberDues)
+          .set({ amount: values.monthlyFee })
+          .where(and(eq(memberDues.membershipId, prior.id), eq(memberDues.status, 'due'), gte(memberDues.period, current), isNull(memberDues.paymentId)));
+      }
       [row] = await this.db
         .update(memberships)
         .set({ ...values, memberNo: sql`coalesce(${memberships.memberNo}, ${memberNo()})` })
@@ -577,6 +594,7 @@ export class MembershipService implements OnModuleInit {
       throw new ConflictException(`A ${m.status} membership cannot become ${to}`);
     }
     if (to === 'active') await this.ensureDues(row.id);
+    await this.forgetPremium(row.id);
     await this.notify(row, to === 'active' ? 'reactivated' : to, { reason: reason ?? '', memberNo: row.memberNo ?? '' });
     return this.detail(row.id);
   }
@@ -637,6 +655,7 @@ export class MembershipService implements OnModuleInit {
       .where(and(eq(memberDues.membershipId, id), eq(memberDues.period, period), eq(memberDues.status, 'due')))
       .returning();
     if (!row) throw new NotFoundException(`${period} is not owed`);
+    await this.forgetPremium(id);
     return row;
   }
 
@@ -648,6 +667,7 @@ export class MembershipService implements OnModuleInit {
       .where(and(eq(memberDues.membershipId, id), eq(memberDues.period, period), eq(memberDues.status, 'waived')))
       .returning();
     if (!row) throw new NotFoundException(`${period} is not waived`);
+    await this.forgetPremium(id);
     return row;
   }
 
@@ -872,21 +892,134 @@ export class MembershipService implements OnModuleInit {
 
   // ---------- reminders ----------
 
-  /** Daily job: create this month's dues, and on reminder days push a reminder to members who owe. */
+  /**
+   * Daily job: keep fixed-fee types in step, create this month's dues, and on the reminder days
+   * (by default 5 and 2 days before the due day, and on it) push a reminder to members who owe.
+   */
   async daily(at = new Date()) {
+    await this.syncUniformFees();
     const created = await this.ensureDues();
-    const day = dayOfMonth(at, await this.settings.get('membership.timezone'));
-    const days = await this.settings.get('membership.reminderDays');
-    const reminded = days.includes(day) ? (await this.remind({})).reminded : 0;
+    const [timezone, dueDay, offsets] = await Promise.all([this.settings.get('membership.timezone'), this.settings.get('membership.dueDay'), this.settings.get('membership.reminderOffsets')]);
+    const due = reminderDue(localDate(timezone, at), dueDay, offsets);
+    const reminded = due ? (await this.remind({ dueIn: due.offset, period: due.period })).reminded : 0;
     return { created, reminded };
+  }
+
+  /**
+   * Members of a fixed-fee type (uniformFee) all pay the type's fee: bring their fee, and the
+   * unpaid dues from this month on, in line with it. Returns how many memberships changed.
+   */
+  async syncUniformFees(tierId?: string) {
+    const current = await this.currentPeriod();
+    const changed = await this.db.execute(sql`
+      update ${memberships} m set monthly_fee = t.monthly_fee, currency = t.currency, updated_at = now()
+      from ${membershipTiers} t
+      where t.id = m.tier_id and t.uniform_fee and m.status in ('active', 'suspended', 'pending')
+        and (m.monthly_fee <> t.monthly_fee or m.currency <> t.currency)
+        ${tierId ? sql`and t.id = ${tierId}` : sql``}`);
+    await this.db.execute(sql`
+      update ${memberDues} d set amount = m.monthly_fee, currency = m.currency, updated_at = now()
+      from ${memberships} m join ${membershipTiers} t on t.id = m.tier_id
+      where d.membership_id = m.id and t.uniform_fee and d.status = 'due' and d.payment_id is null and d.period >= ${current}
+        and d.amount <> m.monthly_fee
+        ${tierId ? sql`and t.id = ${tierId}` : sql``}
+        and not exists (select 1 from ${memberPayments} p where p.membership_id = m.id and p.status = 'submitted' and d.period = any(p.periods))`);
+    return (changed as unknown as { rowCount?: number | null }).rowCount ?? 0;
+  }
+
+  @OnEvent('content.saved')
+  async onContentSaved(e: { entityType: string; row: { id?: string; uniformFee?: boolean } }) {
+    if (e.entityType === 'membership_tier' && e.row?.uniformFee && e.row.id) await this.syncUniformFees(e.row.id);
+  }
+
+  // ---------- joining by signing up ----------
+
+  /**
+   * Give a new app user the sign-up membership type (by default "sodosso"), active at once with
+   * that type's fee. Does nothing when no type is set, it's gone, or the person already has a membership.
+   */
+  async enrollOnSignup(userId: string) {
+    const code = await this.settings.get('membership.signupTierCode');
+    if (!code) return null;
+    const [tier] = await this.db.select().from(membershipTiers).where(and(eq(membershipTiers.code, code), eq(membershipTiers.active, true)));
+    if (!tier) return null;
+    const [u] = await this.db.select({ name: users.name, phone: users.phone, email: users.email, role: users.role }).from(users).where(eq(users.id, userId));
+    if (!u) return null;
+    const [row] = await this.db
+      .insert(memberships)
+      .values({
+        userId,
+        tierId: tier.id,
+        status: 'active',
+        source: 'signup',
+        monthlyFee: tier.monthlyFee,
+        currency: tier.currency,
+        fullName: u.name?.trim() || u.phone || u.email || 'Member',
+        phone: u.phone,
+        duesStartPeriod: await this.currentPeriod(),
+        appliedAt: new Date(),
+        approvedAt: new Date(),
+        memberNo: memberNo(),
+      })
+      .onConflictDoNothing({ target: memberships.userId })
+      .returning();
+    if (row) await this.ensureDues(row.id);
+    return row ?? null;
+  }
+
+  @OnEvent('user.created')
+  async onUserCreated(e: { userId: string }) {
+    await this.enrollOnSignup(e.userId).catch((error: Error) => this.logger.warn(`Sign-up membership for ${e.userId}: ${error.message}`));
+  }
+
+  // ---------- premium ----------
+
+  private premiumKey = (userId: string) => `premium:${userId}`;
+
+  /** premium(), cached for a minute (payments and status changes clear it). */
+  cachedPremium(user: Pick<AuthUser, 'id' | 'role'>, fresh = false) {
+    if (fresh) return this.premium(user).then(async (p) => (await this.cache.set(this.premiumKey(user.id), p, 60), p));
+    return this.cache.wrap(this.premiumKey(user.id), 60, () => this.premium(user));
+  }
+
+  /** Forget cached premium for a membership's holder (after a payment or status change). */
+  private async forgetPremium(membershipId: string) {
+    const [m] = await this.db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.id, membershipId));
+    if (m) await this.cache.del(this.premiumKey(m.userId));
+  }
+
+  /** Premium for a user: on while their membership is active and no month is past due + grace days. */
+  async premium(user: Pick<AuthUser, 'id' | 'role'>): Promise<PremiumState & { membershipId: string | null; tier: { code: string; name: unknown } | null }> {
+    let [m] = await this.db.select().from(memberships).where(eq(memberships.userId, user.id));
+    if (!m && user.role === 'user') {
+      const enrolled = await this.enrollOnSignup(user.id);
+      if (enrolled) m = enrolled;
+    }
+    const [timezone, dueDay, graceDays] = await Promise.all([this.settings.get('membership.timezone'), this.settings.get('membership.dueDay'), this.settings.get('premium.graceDays')]);
+    const today = localDate(timezone);
+    const [tier] = m ? await this.db.select({ code: membershipTiers.code, name: membershipTiers.name }).from(membershipTiers).where(eq(membershipTiers.id, m.tierId)) : [];
+    const extra = { membershipId: m?.id ?? null, tier: tier ?? null };
+    if (user.role !== 'user') return { active: true, reason: 'staff', until: null, daysLeft: null, ...extra };
+    if (!m) return { ...premiumState({ status: null, monthlyFee: 0, owedPeriods: [], paidThrough: null, joinedOn: null, currentPeriod: today.slice(0, 7), today, dueDay, graceDays }), ...extra };
+    if (m.status === 'active') await this.ensureDues(m.id);
+    const current = today.slice(0, 7);
+    const [owed, [paid]] = await Promise.all([
+      this.db.select({ period: memberDues.period }).from(memberDues).where(and(eq(memberDues.membershipId, m.id), this.owedWhere(current))),
+      this.db.select({ last: sql<string | null>`max(${memberDues.period})` }).from(memberDues).where(and(eq(memberDues.membershipId, m.id), eq(memberDues.status, 'paid'))),
+    ]);
+    const joinedOn = localDate(timezone, m.approvedAt ?? m.createdAt);
+    return {
+      ...premiumState({ status: m.status, monthlyFee: m.monthlyFee, owedPeriods: owed.map((o) => o.period), paidThrough: paid?.last ?? null, joinedOn, currentPeriod: current, today, dueDay, graceDays }),
+      ...extra,
+    };
   }
 
   /**
    * Push a dues reminder to active members who owe (months awaiting review don't count).
    * The scheduled run skips anyone reminded in the last 20 hours; an admin's manual run doesn't.
    */
-  async remind(opts: { membershipId?: string; manual?: boolean }) {
-    const current = await this.currentPeriod();
+  async remind(opts: { membershipId?: string; manual?: boolean; dueIn?: number; period?: string }) {
+    const current = laterPeriod(await this.currentPeriod(), opts.period ?? '0000-00');
     const owing = await this.db
       .select({ id: memberships.id, userId: memberships.userId, currency: memberDues.currency, months: sql<number>`count(*)::int`, amount: sql<number>`sum(${memberDues.amount})`.mapWith(Number) })
       .from(memberDues)
@@ -903,11 +1036,12 @@ export class MembershipService implements OnModuleInit {
     let sent = 0;
     for (const o of owing) {
       try {
+        const kind = opts.dueIn === undefined ? 'dues' : opts.dueIn === 0 ? 'dues_today' : 'dues_soon';
         const status = await this.notifications.notifyUser(o.userId, {
           category: 'membership',
-          titleKey: 'membership.dues_title',
-          bodyKey: 'membership.dues_body',
-          args: { months: o.months, amount: moneyText(o.amount, o.currency) },
+          titleKey: `membership.${kind}_title`,
+          bodyKey: `membership.${kind}_body`,
+          args: { months: o.months, amount: moneyText(o.amount, o.currency), days: opts.dueIn ?? 0 },
           data: { type: 'membership_dues', deepLink: '/membership/pay' },
         });
         if (status === 'sent' || status === 'logged') sent++;
@@ -926,6 +1060,7 @@ export class MembershipService implements OnModuleInit {
   }
 
   private async paymentNotice(p: Payment, kind: 'payment_verified' | 'payment_rejected') {
+    await this.forgetPremium(p.membershipId);
     const [m] = await this.db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.id, p.membershipId));
     if (!m) return;
     await this.notifications

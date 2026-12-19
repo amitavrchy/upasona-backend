@@ -20,6 +20,7 @@ import { ChatIngestProcessor, ChatIngestService } from './chatbot.ingest.js';
 import { ANSWERER, EMBEDDINGS, answerer, embeddingProvider } from './chatbot.providers.js';
 import { CHAT_DOC_KINDS, CHAT_DOC_STATUS, CHAT_STATUS, chatBlocklist, chatSites } from './chatbot.schema.js';
 import { ChatbotService, type ChatEvent } from './chatbot.service.js';
+import { PremiumFeature } from '../premium/premium.decorator.js';
 
 const traditions = z.array(z.enum(tradition.enumValues)).max(10).optional();
 const askSchema = z.object({
@@ -97,6 +98,7 @@ const BlocklistAdmin = createAdminCrudController({
 @ApiTags('chatbot')
 @ApiBearerAuth()
 @Can.Anyone()
+@PremiumFeature('chatbot')
 @Controller('chat')
 export class ChatController {
   constructor(private readonly chat: ChatbotService) {}

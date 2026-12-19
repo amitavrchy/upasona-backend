@@ -8,6 +8,7 @@ export * from '../modules/ashtanga/ashtanga.schema.js';
 export * from '../modules/gamification/gamification.schema.js';
 export * from '../modules/scripture/scripture.schema.js';
 export * from '../modules/daily/daily.schema.js';
+export * from '../modules/conduct/conduct.schema.js';
 export * from '../modules/library/library.schema.js';
 export * from '../modules/sanskrit/sanskrit.schema.js';
 export * from '../modules/quiz/quiz.schema.js';
