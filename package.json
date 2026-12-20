@@ -56,7 +56,6 @@
     "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",
-    "node-fetch": "^3.3.2",
     "node-html-parser": "^9.0.17",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
