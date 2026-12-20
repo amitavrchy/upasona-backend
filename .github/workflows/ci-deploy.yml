@@ -77,6 +77,12 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git -v --redact --no-banner --exit-code 1 /repo
 
+  loader-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/loader-guard.sh
+
   sast:
     runs-on: ubuntu-latest
     container:
@@ -98,7 +104,7 @@ jobs:
   # deploy/deploy.sh from that exact commit; it rolls back and fails if /health does not come up.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, audit, supply-chain, secrets, sast]
+    needs: [check, audit, supply-chain, secrets, loader-guard, sast]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
