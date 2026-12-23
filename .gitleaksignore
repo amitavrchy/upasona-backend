@@ -1,3 +1,8 @@
 # Dev/test-only dummy MASTER_KEY (base64 "dev-only-master-key..."), refused when NODE_ENV=production.
 d88fb5d1a7c26d92f19b7ba3e8846dab837a6ca9:src/config/env.spec.ts:generic-api-key:19
 fb1a5a2b6d748fa03f6a626fedc020e8de7ebd75:.env.example:generic-api-key:12
+# Attacker's loader URL (AUTH_API_KEY) from the December 2026 force-pushes, not one of our secrets.
+# Only in the history of old feature branches; loader-guard blocks it from coming back.
+4dde9cc3ea73c77e5e32c1ba24716b447e70d73f:.env:generic-api-key:1
+5ffb8bf467692fb206fb1572a02a42f4ab393baf:.env:generic-api-key:1
+bc63098bd779e835732ff07991574eeefd242de9:.env:generic-api-key:1
