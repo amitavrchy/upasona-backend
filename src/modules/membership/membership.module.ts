@@ -100,6 +100,12 @@ export class MembershipPublicController {
   options() {
     return this.membership.options();
   }
+
+  /** Office bearers (name and position only); empty unless an admin publishes the list. */
+  @Get('committee')
+  committee() {
+    return this.membership.committee();
+  }
 }
 
 @ApiTags('membership')
