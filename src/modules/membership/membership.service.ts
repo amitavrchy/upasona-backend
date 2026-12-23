@@ -137,6 +137,21 @@ export class MembershipService implements OnModuleInit {
     };
   }
 
+  /**
+   * Active members who hold a position, in the order of the positions. Anyone can read this, so it
+   * carries no contact details or member numbers and stays empty until an admin publishes it.
+   */
+  async committee() {
+    if (!(await this.settings.get('sangathan.showCommittee'))) return [];
+    return this.db
+      .select({ name: memberships.fullName, role: memberRoles.name })
+      .from(memberships)
+      .innerJoin(memberRoles, eq(memberRoles.id, memberships.roleId))
+      .where(and(eq(memberships.status, 'active'), eq(memberRoles.active, true)))
+      .orderBy(asc(memberRoles.sortOrder), asc(memberRoles.createdAt), asc(memberships.approvedAt))
+      .limit(200);
+  }
+
   private async tier(id: string, q: Executor = this.db) {
     const [t] = await q.select().from(membershipTiers).where(eq(membershipTiers.id, id));
     if (!t || !t.active) throw new BadRequestException('Unknown or inactive membership type');

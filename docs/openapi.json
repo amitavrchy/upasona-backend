@@ -45739,6 +45739,20 @@
         ]
       }
     },
+    "/membership/committee": {
+      "get": {
+        "operationId": "MembershipPublicController_committee",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership"
+        ]
+      }
+    },
     "/me/membership": {
       "get": {
         "operationId": "MyMembershipController_mine",
