@@ -74,6 +74,25 @@ describe('Membership and monthly dues (e2e)', () => {
     expect((await logs(applicant.id)).map((l) => l.title)).toContain('Membership approved');
   });
 
+  it('publishes office bearers only once an admin turns the list on, without contact details', async () => {
+    expect((await ctx.http().get('/membership/committee').expect(200)).body).toEqual([]);
+    await ctx.http().put('/admin/settings/sangathan.showCommittee').set(applicant.auth).send({ value: true }).expect(403);
+    await ctx.http().put('/admin/settings/sangathan.showCommittee').set(admin.auth).send({ value: true }).expect(200);
+    expect((await ctx.http().get('/membership/committee').expect(200)).body).toEqual([{ name: 'Asha Roy', role: { bn: 'কোষাধ্যক্ষ', en: 'Treasurer' } }]);
+    await ctx.http().put('/admin/settings/sangathan.showCommittee').set(admin.auth).send({ value: false }).expect(200);
+    expect((await ctx.http().get('/membership/committee').expect(200)).body).toEqual([]);
+  });
+
+  it('the powered-by line is public, edited by admins, and only links to https pages', async () => {
+    const key = 'branding.poweredBy';
+    expect((await ctx.http().get('/settings').expect(200)).body[key]).toMatchObject({ enabled: true, text: { en: 'Powered by Bangladesh Agniveer' } });
+    const put = (value: unknown) => ctx.http().put(`/admin/settings/${key}`).set(admin.auth).send({ value });
+    await put({ enabled: true, text: { bn: 'ক' }, url: 'javascript:alert(1)' }).expect(400);
+    await put({ enabled: true, text: { bn: '' }, url: '' }).expect(400);
+    await put({ enabled: true, text: { bn: 'সৌজন্যে: আমরা' }, url: '' }).expect(200);
+    expect((await ctx.http().get('/settings').expect(200)).body[key]).toEqual({ enabled: true, text: { bn: 'সৌজন্যে: আমরা' }, url: '' });
+  });
+
   it('members see what they owe and report a payment with its transaction ID', async () => {
     const mine = await ctx.http().get('/me/membership').set(applicant.auth).expect(200);
     expect(mine.body.membership).toMatchObject({ memberNo: 'M-00001', role: { name: { en: 'Treasurer' } } });

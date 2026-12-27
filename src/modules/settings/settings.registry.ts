@@ -14,6 +14,26 @@ const paymentAccounts = (methods: [PaymentAccount['method'], ...PaymentAccount['
     )
     .max(10);
 
+const text = (max: number) => z.object({ bn: z.string().trim().max(max), en: z.string().trim().max(max).optional(), hi: z.string().trim().max(max).optional() });
+/** A web link people tap in the apps: https only (never javascript: or data:), or empty for none. */
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === '' || (/^https:\/\//i.test(v) && URL.canParse(v)), 'Links must start with https://');
+
+type SettingText = { bn: string; en?: string; hi?: string };
+export type PoweredBy = { enabled: boolean; text: SettingText; url: string };
+export type SangathanProfile = {
+  name: SettingText;
+  tagline: SettingText;
+  mission: SettingText;
+  /** Page with the full principles and aims. */
+  missionUrl: string;
+  links: { website: string; facebook: string; youtube: string; instagram: string; telegram: string; twitter: string };
+  contact: { phone: string; email: string; address: string };
+};
+
 /** Every runtime-configurable setting, with its schema and default. Admins edit these in the panel. */
 export const SETTINGS = {
   'upasona.missedNudgeDelayMinutes': { schema: z.number().int().min(15).max(720), default: 90, public: false },
@@ -73,6 +93,45 @@ export const SETTINGS = {
   'membership.paymentAccounts': { schema: paymentAccounts(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'cash', 'other']), default: [] as PaymentAccount[], public: true },
   /** Where donors send money (shown on the donate screen); empty = the membership accounts above. */
   'donations.paymentAccounts': { schema: paymentAccounts(['bkash', 'nagad', 'rocket', 'upay', 'bank', 'other']), default: [] as PaymentAccount[], public: true },
+  /** The "Powered by" line at the foot of the web app and on the app's home, songothon and more screens. */
+  'branding.poweredBy': {
+    schema: z.object({ enabled: z.boolean(), text: text(120), url: httpsUrl }).refine((v) => !v.enabled || v.text.bn !== '', 'Write the Bangla text, or turn the line off'),
+    default: { enabled: true, text: { bn: 'Powered by বাংলাদেশ অগ্নিবীর', en: 'Powered by Bangladesh Agniveer', hi: 'Powered by बांग्लादेश अग्निवीर' }, url: 'https://www.agniveerbangla.org/' } as PoweredBy,
+    public: true,
+  },
+  /** Who the organisation is: the Songothon tab, the principles banner and the web footer. */
+  'sangathan.profile': {
+    schema: z.object({
+      name: text(120).refine((v) => v.bn !== '', 'The organisation needs a Bangla name'),
+      tagline: text(200),
+      mission: text(1500),
+      missionUrl: httpsUrl,
+      links: z.object({ website: httpsUrl, facebook: httpsUrl, youtube: httpsUrl, instagram: httpsUrl, telegram: httpsUrl, twitter: httpsUrl }),
+      contact: z.object({ phone: z.string().trim().max(40), email: z.union([z.literal(''), z.email()]), address: z.string().trim().max(300) }),
+    }),
+    default: {
+      name: { bn: 'বাংলাদেশ অগ্নিবীর', en: 'Bangladesh Agniveer', hi: 'बांग्लादेश अग्निवीर' },
+      tagline: { bn: 'বসুধৈব কুটুম্বকম্: সমগ্র বিশ্ব এক পরিবার', en: 'Vasudhaiva Kutumbakam: the world is one family', hi: 'वसुधैव कुटुम्बकम्: समस्त विश्व एक परिवार' },
+      mission: {
+        bn: 'এক জাতি, এক পরিবার ও এক মানবতার ধর্মে সবাইকে ঐক্যবদ্ধ করা এবং বেদের জ্ঞান সবার কাছে পৌঁছে দেওয়া।',
+        en: 'To unite everyone as one people, one family and one humanity, and to bring the knowledge of the Vedas to all.',
+        hi: 'सबको एक जाति, एक परिवार और एक मानवता के धर्म में एकजुट करना, और वेदों का ज्ञान सब तक पहुँचाना।',
+      },
+      missionUrl: 'https://www.agniveerbangla.org/p/about-us.html',
+      links: {
+        website: 'https://www.agniveerbangla.org/',
+        facebook: 'https://www.facebook.com/BangladeshAgniveerOfficial',
+        youtube: 'https://www.youtube.com/c/BangladeshAgniveerOfficial',
+        instagram: 'https://www.instagram.com/bangladeshagniveer/',
+        telegram: 'https://t.me/agniveerbd',
+        twitter: 'https://twitter.com/bdagniveer',
+      },
+      contact: { phone: '', email: '', address: '' },
+    } as SangathanProfile,
+    public: true,
+  },
+  /** Publish the names and positions of members who hold a role. Off until an admin turns it on. */
+  'sangathan.showCommittee': { schema: z.boolean(), default: false as boolean, public: true },
   'app.minSupportedVersion': { schema: z.object({ android: z.string(), ios: z.string() }), default: { android: '1.0.0', ios: '1.0.0' }, public: true },
 } as const;
 
