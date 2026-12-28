@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, date, index, integer, pgSequence, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, integer, pgSequence, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, localized, table, timestamps } from '../../db/columns.js';
-import { users } from '../../db/core.schema.js';
+import { regions, users } from '../../db/core.schema.js';
 
 export const MEMBERSHIP_STATUS = ['pending', 'active', 'rejected', 'suspended', 'cancelled'] as const;
 /** How a membership began: an application, an admin adding the person, or signing up to the app. */
@@ -68,6 +68,8 @@ export const memberships = table(
       .notNull()
       .references(() => membershipTiers.id, { onDelete: 'restrict' }),
     roleId: uuid().references(() => memberRoles.id, { onDelete: 'set null' }),
+    /** The division this member belongs to; decides which division's staff see them. Null = not set yet (central only). */
+    regionId: uuid().references(() => regions.id, { onDelete: 'set null' }),
     status: text().$type<MembershipStatus>().notNull().default('pending'),
     source: text().$type<MembershipSource>().notNull().default('applied'),
     /** This member's monthly dues (minor units); starts from the tier's fee and admins may change it. */
@@ -90,7 +92,91 @@ export const memberships = table(
     lastReminderAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index().on(t.status), index().on(t.tierId), index().on(t.roleId)],
+  (t) => [index().on(t.status), index().on(t.tierId), index().on(t.roleId), index().on(t.regionId, t.status)],
+);
+
+/** Labels staff put on members (new, volunteer, donor…) to filter the list by. Shared by all divisions. */
+export const memberTags = table(
+  'member_tags',
+  {
+    id: id(),
+    name: text().notNull(),
+    color: text().notNull().default('slate'),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('member_tags_name_unique').on(sql`lower(${t.name})`)],
+);
+
+export const memberTagLinks = table(
+  'member_tag_links',
+  {
+    membershipId: uuid()
+      .notNull()
+      .references(() => memberships.id, { onDelete: 'cascade' }),
+    tagId: uuid()
+      .notNull()
+      .references(() => memberTags.id, { onDelete: 'cascade' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.membershipId, t.tagId] }), index().on(t.tagId)],
+);
+
+/** What staff noted about a member over time; only staff see it. */
+export const memberRemarks = table(
+  'member_remarks',
+  {
+    id: id(),
+    membershipId: uuid()
+      .notNull()
+      .references(() => memberships.id, { onDelete: 'cascade' }),
+    body: text().notNull(),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.membershipId, t.createdAt)],
+);
+
+export const COMMITTEE_STATUS = ['draft', 'active', 'ended'] as const;
+export type CommitteeStatus = (typeof COMMITTEE_STATUS)[number];
+
+/** A committee's term (usually one year), central or of one division. Renewing starts the next term from the last. */
+export const committees = table(
+  'committees',
+  {
+    id: id(),
+    /** Null = the central committee. */
+    regionId: uuid().references(() => regions.id, { onDelete: 'restrict' }),
+    name: localized().notNull(),
+    startsOn: date({ mode: 'string' }).notNull(),
+    endsOn: date({ mode: 'string' }).notNull(),
+    status: text().$type<CommitteeStatus>().notNull().default('draft'),
+    /** The term this one was renewed from. */
+    previousId: uuid(),
+    note: text(),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.regionId, t.startsOn),
+    uniqueIndex('committees_one_active').on(sql`coalesce(${t.regionId}::text, 'central')`).where(sql`${t.status} = 'active'`),
+  ],
+);
+
+/** Who holds which position in a term. The name and position are kept as text so past terms stay readable. */
+export const committeeMembers = table(
+  'committee_members',
+  {
+    id: id(),
+    committeeId: uuid()
+      .notNull()
+      .references(() => committees.id, { onDelete: 'cascade' }),
+    membershipId: uuid().references(() => memberships.id, { onDelete: 'set null' }),
+    roleId: uuid().references(() => memberRoles.id, { onDelete: 'set null' }),
+    fullName: text().notNull(),
+    roleName: localized().notNull(),
+    sortOrder: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.committeeId, t.membershipId), index().on(t.membershipId)],
 );
 
 export const memberPayments = table(

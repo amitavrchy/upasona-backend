@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser } from '@nestjs/authentication';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
@@ -55,6 +56,7 @@ export class MeController {
     private readonly privacy: PrivacyService,
     private readonly media: MediaService,
     private readonly repo: UsersRepository,
+    private readonly events: EventEmitter2,
   ) {}
 
   @Get()
@@ -73,6 +75,7 @@ export class MeController {
       .set({ ...body, ...(body.email ? { emailVerified: false } : {}) })
       .where(eq(users.id, user.id))
       .returning(profileColumns);
+    if (body.regionId) await this.events.emitAsync('user.region', { userId: user.id, regionId: body.regionId }).catch(() => undefined);
     return row;
   }
 

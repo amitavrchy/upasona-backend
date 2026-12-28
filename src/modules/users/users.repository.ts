@@ -21,6 +21,7 @@ const authColumns = {
   locale: users.locale,
   timezone: users.timezone,
   regionId: users.regionId,
+  scopeRegionId: users.scopeRegionId,
   disabled: users.disabled,
 };
 

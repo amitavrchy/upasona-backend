@@ -6,11 +6,13 @@ import { users } from '../../db/core.schema.js';
 import { pickText, type Locale } from '../../common/localized.js';
 import { RemindersService } from '../../common/queue/reminders.service.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
+import { centralOnly, memberOf } from '../../common/scope/division.js';
 import { MediaService } from '../media/media.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import type { AuthUser } from '../users/user.types.js';
 import { communityEvents, eventInvites, eventRsvps, eventUpdates, type RsvpStatus } from './events.schema.js';
 import { broadcastStages, nextOccurrence, type BroadcastStage } from './events.logic.js';
-import { localDate } from '../../common/time/dates.js';
+import { localDate, zonedInstant } from '../../common/time/dates.js';
 
 type Event = typeof communityEvents.$inferSelect;
 const visible = eq(communityEvents.status, 'published');
@@ -33,7 +35,7 @@ function fold(line: string) {
   return out.join('\r\n');
 }
 
-export function eventIcs(e: Pick<Event, 'id' | 'title' | 'description' | 'startsAt' | 'endsAt' | 'venue' | 'address' | 'onlineUrl' | 'cancelledAt' | 'updatedAt'>, locale: Locale, url: string) {
+export function eventIcs(e: Pick<Event, 'id' | 'title' | 'description' | 'startsAt' | 'endsAt' | 'venue' | 'address' | 'onlineUrl' | 'cancelledAt' | 'updatedAt' | 'recurrence' | 'recurrenceUntil' | 'timezone'>, locale: Locale, url: string) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -44,6 +46,7 @@ export function eventIcs(e: Pick<Event, 'id' | 'title' | 'description' | 'starts
     `DTSTAMP:${icsDate(e.updatedAt)}`,
     `DTSTART:${icsDate(e.startsAt)}`,
     `DTEND:${icsDate(e.endsAt)}`,
+    e.recurrence === 'none' ? '' : `RRULE:FREQ=${e.recurrence.toUpperCase()}${e.recurrenceUntil ? `;UNTIL=${icsDate(zonedInstant(e.recurrenceUntil, '23:59', e.timezone))}` : ''}`,
     `SUMMARY:${icsText(pickText(e.title, locale))}`,
     e.description ? `DESCRIPTION:${icsText(pickText(e.description, locale))}` : '',
     e.venue || e.address ? `LOCATION:${icsText([e.venue, e.address].filter(Boolean).join(', '))}` : '',
@@ -101,7 +104,7 @@ export class EventsService implements OnModuleInit {
     const next = nextOccurrence(e) ?? { startsAt: e.startsAt, endsAt: e.endsAt };
     return {
       ...e,
-      // A weekly event shows its next meeting; seriesStartsAt is the first one.
+      // A repeating event shows its next meeting; seriesStartsAt is the first one.
       seriesStartsAt: e.startsAt,
       startsAt: next.startsAt,
       endsAt: next.endsAt,
@@ -119,7 +122,7 @@ export class EventsService implements OnModuleInit {
   ) {
     const near = q.lat !== undefined && q.lng !== undefined;
     const from = q.from ?? new Date();
-    const weekly = and(eq(communityEvents.recurrence, 'weekly'), or(isNull(communityEvents.recurrenceUntil), gte(communityEvents.recurrenceUntil, localDate('UTC', from))));
+    const repeating = and(ne(communityEvents.recurrence, 'none'), or(isNull(communityEvents.recurrenceUntil), gte(communityEvents.recurrenceUntil, localDate('UTC', from))));
     const rows = await this.db
       .select()
       .from(communityEvents)
@@ -128,8 +131,8 @@ export class EventsService implements OnModuleInit {
           visible,
           isNull(communityEvents.cancelledAt),
           this.audienceWhere(viewer),
-          or(gte(communityEvents.endsAt, from), weekly),
-          q.to ? or(lt(communityEvents.startsAt, q.to), eq(communityEvents.recurrence, 'weekly')) : undefined,
+          or(gte(communityEvents.endsAt, from), repeating),
+          q.to ? or(lt(communityEvents.startsAt, q.to), ne(communityEvents.recurrence, 'none')) : undefined,
           q.templeId ? eq(communityEvents.templeId, q.templeId) : undefined,
           q.regionId ? eq(communityEvents.regionId, q.regionId) : undefined,
           q.kind ? eq(communityEvents.kind, q.kind as never) : undefined,
@@ -278,7 +281,7 @@ export class EventsService implements OnModuleInit {
         and(
           visible,
           isNull(communityEvents.cancelledAt),
-          or(and(gt(communityEvents.startsAt, sql`now()`), lt(communityEvents.startsAt, sql`now() + interval '27 hours'`)), eq(communityEvents.recurrence, 'weekly')),
+          or(and(gt(communityEvents.startsAt, sql`now()`), lt(communityEvents.startsAt, sql`now() + interval '27 hours'`)), ne(communityEvents.recurrence, 'none')),
           inArray(eventRsvps.status, ['going', 'interested']),
         ),
       );
@@ -314,7 +317,7 @@ export class EventsService implements OnModuleInit {
           visible,
           isNull(communityEvents.cancelledAt),
           inArray(communityEvents.kind, ['sadhay', 'onusthan']),
-          or(and(gt(communityEvents.startsAt, now), lt(communityEvents.startsAt, new Date(now.getTime() + 74 * 3_600_000))), eq(communityEvents.recurrence, 'weekly')),
+          or(and(gt(communityEvents.startsAt, now), lt(communityEvents.startsAt, new Date(now.getTime() + 74 * 3_600_000))), ne(communityEvents.recurrence, 'none')),
         ),
       );
     let queued = 0;
@@ -375,6 +378,14 @@ export class EventsService implements OnModuleInit {
 
   // ---------- admin ----------
 
+  /** Stops staff limited to a division from working on another division's event, or a central one unless `central` is allowed. */
+  async assertDivision(user: Pick<AuthUser, 'scopeRegionId'>, id: string, central = false) {
+    const [e] = await this.db.select().from(communityEvents).where(eq(communityEvents.id, id));
+    if (!e || (user.scopeRegionId && e.regionId !== null && e.regionId !== user.scopeRegionId)) throw new NotFoundException('Event not found');
+    if (!central && e.regionId === null) centralOnly(user);
+    return e;
+  }
+
   async cancel(id: string, reason: string) {
     const [e] = await this.db.update(communityEvents).set({ cancelledAt: new Date(), cancelReason: reason }).where(and(eq(communityEvents.id, id), isNull(communityEvents.cancelledAt))).returning();
     if (!e) throw new BadRequestException('Event not found or already cancelled');
@@ -385,12 +396,13 @@ export class EventsService implements OnModuleInit {
     return { ...e, notified: people.length };
   }
 
-  attendees(id: string) {
+  /** People who RSVPed; a division's staff see their own members. */
+  attendees(id: string, regionId?: string) {
     return this.db
       .select({ userId: eventRsvps.userId, name: users.name, email: users.email, phone: users.phone, status: eventRsvps.status, guests: eventRsvps.guests, updatedAt: eventRsvps.updatedAt })
       .from(eventRsvps)
       .innerJoin(users, eq(users.id, eventRsvps.userId))
-      .where(eq(eventRsvps.eventId, id))
+      .where(and(eq(eventRsvps.eventId, id), memberOf(eventRsvps.userId, regionId)))
       .orderBy(asc(eventRsvps.status), asc(eventRsvps.updatedAt));
   }
 

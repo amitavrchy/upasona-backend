@@ -93,7 +93,7 @@ export class UpasonaReminders implements OnModuleInit {
     const region = await this.upasona.regionFor(userId);
     const today = localDate(region.timezone);
     const [schedule, settings, logs, knobs] = await Promise.all([
-      this.upasona.scheduleRows(region.id, today, addDays(today, 1), region.timezone),
+      this.upasona.scheduleRows(region, today, addDays(today, 1)),
       this.upasona.getSettings(userId),
       this.db
         .select({ date: upasonaLogs.date, slot: upasonaLogs.slot })
@@ -118,7 +118,7 @@ export class UpasonaReminders implements OnModuleInit {
   private async planRegion(region: Region, isFallback: boolean, knobs: { preMinutes: number; nudgeDelayMinutes: number }) {
     const today = localDate(region.timezone);
     const tomorrow = addDays(today, 1);
-    const schedule = await this.upasona.scheduleRows(region.id, today, tomorrow, region.timezone);
+    const schedule = await this.upasona.scheduleRows(region, today, tomorrow);
     if (!schedule.length) return 0;
     const inRegion = isFallback ? or(eq(users.regionId, region.id), isNull(users.regionId)) : eq(users.regionId, region.id);
     let queued = 0;
@@ -163,7 +163,7 @@ export class UpasonaReminders implements OnModuleInit {
   async fire(kind: Kind, d: ReminderData): Promise<string> {
     const region = await this.upasona.regionFor(d.userId).catch(() => null);
     if (!region) return 'no_region';
-    const [sched] = await this.upasona.scheduleRows(region.id, d.date, d.date, region.timezone, d.slot);
+    const [sched] = await this.upasona.scheduleRows(region, d.date, d.date, d.slot);
     if (!sched) return 'no_schedule';
     const settings = await this.upasona.getSettings(d.userId);
     const prefs = settings[d.slot];

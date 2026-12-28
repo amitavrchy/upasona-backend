@@ -22,6 +22,11 @@ const httpsUrl = z
   .max(500)
   .refine((v) => v === '' || (/^https:\/\//i.test(v) && URL.canParse(v)), 'Links must start with https://');
 
+const sunOffset = z.number().int().min(-180).max(180);
+/** Upasona times by the sun: minutes from sunrise (morning) and sunset (evening), negative = before. */
+export const sunTimesSchema = z.object({ enabled: z.boolean(), morningOffsetMinutes: sunOffset, eveningOffsetMinutes: sunOffset });
+export type SunTimesSetting = z.infer<typeof sunTimesSchema>;
+
 type SettingText = { bn: string; en?: string; hi?: string };
 export type PoweredBy = { enabled: boolean; text: SettingText; url: string };
 export type SangathanProfile = {
@@ -36,6 +41,8 @@ export type SangathanProfile = {
 
 /** Every runtime-configurable setting, with its schema and default. Admins edit these in the panel. */
 export const SETTINGS = {
+  /** Upasona times follow the sun of each region; off = the times typed in the schedule. */
+  'upasona.sunTimes': { schema: sunTimesSchema, default: { enabled: true, morningOffsetMinutes: 0, eveningOffsetMinutes: 0 }, public: false },
   'upasona.missedNudgeDelayMinutes': { schema: z.number().int().min(15).max(720), default: 90, public: false },
   'upasona.preReminderMinutes': { schema: z.number().int().min(1).max(60), default: 10, public: true },
   'upasona.scheduleSyncDays': { schema: z.number().int().min(30).max(90), default: 35, public: true },

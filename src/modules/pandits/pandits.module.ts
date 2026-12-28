@@ -15,10 +15,10 @@ import { contentMeta, hhmm } from '../upasona/upasona.schemas.js';
 import { BOOKING_STATUS, pandits, type BookingStatus, type WeeklyHours } from './pandits.schema.js';
 import { PanditsService } from './pandits.service.js';
 
-const weeklyHours = z
+export const weeklyHours = z
   .array(z.object({ day: z.number().int().min(0).max(6), start: hhmm, end: hhmm }).refine((h) => h.start < h.end, { message: 'start must be before end', path: ['end'] }))
   .max(21);
-const service = z.object({
+export const panditServiceSchema = z.object({
   key: z.string().regex(/^[a-z0-9-]{2,40}$/),
   name: localizedText,
   durationMinutes: z.number().int().min(15).max(720),
@@ -33,7 +33,7 @@ const panditBase = z.object({
   photoKey: z.string().max(300).nullable().optional(),
   tradition: z.enum(tradition.enumValues).default('general'),
   languages: z.array(z.string().min(2).max(10)).max(10).default([]),
-  services: z.array(service).max(30).default([]),
+  services: z.array(panditServiceSchema).max(30).default([]),
   city: z.string().trim().max(120).nullable().optional(),
   serviceArea: z.string().trim().max(300).nullable().optional(),
   requirements: optionalLocalizedText.nullable().optional(),

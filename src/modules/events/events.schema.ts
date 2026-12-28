@@ -1,4 +1,4 @@
-import { bigint, boolean, date, doublePrecision, index, integer, jsonb, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, doublePrecision, foreignKey, index, integer, jsonb, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { LocalizedText } from '../../common/localized.js';
 import { id, localized, table, timestamps } from '../../db/columns.js';
 import { contentColumns } from '../../db/content-columns.js';
@@ -11,7 +11,7 @@ import { temples } from '../temples/temples.schema.js';
  */
 export const EVENT_KINDS = ['sadhay', 'onusthan', 'satsang', 'kirtan', 'festival', 'class', 'seva', 'retreat', 'other'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
-export const RECURRENCE = ['none', 'weekly'] as const;
+export const RECURRENCE = ['none', 'weekly', 'monthly'] as const;
 export type Recurrence = (typeof RECURRENCE)[number];
 
 /** One step of a programme: a time (local HH:MM, optional date for multi-day ones) and what happens. */
@@ -41,7 +41,7 @@ export const communityEvents = table(
     capacity: integer(),
     /** The poster or cover image. */
     coverKey: text(),
-    /** weekly = repeats every 7 days from startsAt (until recurrenceUntil, if set). */
+    /** weekly = every 7 days from startsAt; monthly = the same day of each month (months without it are skipped). Until recurrenceUntil, if set. */
     recurrence: text().$type<Recurrence>().notNull().default('none'),
     recurrenceUntil: date({ mode: 'string' }),
     timeline: jsonb().$type<TimelineItem[]>().notNull().default([]),
@@ -49,6 +49,8 @@ export const communityEvents = table(
     inviteOnly: boolean().notNull().default(false),
     /** What each invitee is asked to contribute (minor units); null = no contribution. */
     contributionAmount: bigint({ mode: 'number' }),
+    /** What the programme is planned to cost (minor units), for its accounts. */
+    budgetAmount: bigint({ mode: 'number' }),
     currency: text().notNull().default('BDT'),
     contributionNote: localized(),
     cancelledAt: timestamp({ withTimezone: true }),
@@ -129,4 +131,41 @@ export const eventInvites = table(
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index().on(t.userId), index().on(t.eventId, t.contributionStatus)],
+);
+
+/** One meeting of an event whose attendance was taken (a weekly sadhay has one per week). */
+export const eventSessions = table(
+  'event_sessions',
+  {
+    eventId: uuid()
+      .notNull()
+      .references(() => communityEvents.id, { onDelete: 'cascade' }),
+    /** The local date of the meeting, in the event's time zone. */
+    date: date({ mode: 'string' }).notNull(),
+    /** People who came without being members. */
+    guests: integer().notNull().default(0),
+    note: text(),
+    takenBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.date] }), index().on(t.date)],
+);
+
+/** Who actually came to a meeting (an RSVP only says who meant to). */
+export const eventAttendance = table(
+  'event_attendance',
+  {
+    eventId: uuid().notNull(),
+    date: date({ mode: 'string' }).notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    markedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.date, t.userId] }),
+    index().on(t.userId, t.date),
+    foreignKey({ columns: [t.eventId, t.date], foreignColumns: [eventSessions.eventId, eventSessions.date] }).onDelete('cascade'),
+  ],
 );

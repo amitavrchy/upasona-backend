@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Module, Param, Patch, Post, Query, Res, type OnModuleInit } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query, Res, type OnModuleInit } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { createAdminCrudController, uuidParam } from '../../common/content/admin-crud.factory.js';
 import { localizedText, optionalLocalizedText } from '../../common/localized.js';
 import { isoDate } from '../../common/time/dates.js';
+import { centralOnly, divisionOf } from '../../common/scope/division.js';
 import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
@@ -147,7 +148,23 @@ export class MyMembershipController {
   }
 }
 
+const divisionQuery = z.object({ regionId: z.uuid().optional() });
+const tagSchema = z.object({
+  name: z.string().trim().min(2).max(40),
+  color: z.enum(['slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink']).default('slate'),
+});
+const tagMembersSchema = z
+  .object({
+    membershipIds: z.array(z.uuid()).min(1).max(500),
+    add: z.array(z.uuid()).max(20).default([]),
+    remove: z.array(z.uuid()).max(20).default([]),
+  })
+  .refine((b) => b.add.length + b.remove.length, { message: 'Choose at least one tag', path: ['add'] });
 const listQuery = z.object({
+  /** One division; 'none' lists members without a division. */
+  regionId: z.union([z.uuid(), z.literal('none')]).optional(),
+  tagId: z.uuid().optional(),
+  joinedFrom: isoDate.optional(),
   status: z.enum(MEMBERSHIP_STATUS).optional(),
   tierId: z.uuid().optional(),
   roleId: z.uuid().optional(),
@@ -163,6 +180,8 @@ const addSchema = z
     fullName: z.string().trim().min(2).max(120),
     tierId: z.uuid(),
     roleId: z.uuid().nullable().optional(),
+    regionId: z.uuid().nullable().optional(),
+    tagIds: z.array(z.uuid()).max(20).optional(),
     monthlyFee: fee.optional(),
     duesStartPeriod: period.optional(),
     address: z.string().trim().max(300).optional(),
@@ -172,6 +191,8 @@ const addSchema = z
 const updateSchema = z.object({
   tierId: z.uuid().optional(),
   roleId: z.uuid().nullable().optional(),
+  /** Only central staff move a member to another division. */
+  regionId: z.uuid().nullable().optional(),
   monthlyFee: fee.optional(),
   applyToUnpaid: z.boolean().optional(),
   fullName: z.string().trim().min(2).max(120).optional(),
@@ -183,7 +204,7 @@ const updateSchema = z.object({
 const approveSchema = z.object({ tierId: z.uuid().optional(), roleId: z.uuid().nullable().optional(), monthlyFee: fee.optional(), duesStartPeriod: period.optional() });
 const reasonSchema = z.object({ reason: z.string().trim().min(2).max(500) });
 const statusSchema = z.object({ to: z.enum(['active', 'suspended', 'cancelled']), reason: z.string().trim().max(500).optional() });
-const paymentsQuery = z.object({
+const paymentsQuery = divisionQuery.extend({
   status: z.enum(PAYMENT_STATUS).optional(),
   method: z.enum(PAYMENT_METHODS).optional(),
   membershipId: z.uuid().optional(),
@@ -202,45 +223,118 @@ export class MembershipAdminController {
 
   @Get('overview')
   @AdminAccess('membership', 'read')
-  overview() {
-    return this.membership.overview();
+  overview(@CurrentUser() user: AuthUser, @Query({ schema: divisionQuery }) q: { regionId?: string }) {
+    return this.membership.overview(divisionOf(user, q.regionId));
   }
 
   @Get('members')
   @AdminAccess('membership', 'read')
-  list(@Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: MembershipStatus }) {
-    return this.membership.list(q);
+  list(@CurrentUser() user: AuthUser, @Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: MembershipStatus }) {
+    return this.membership.list({ ...q, regionId: divisionOf(user, q.regionId) });
   }
 
   @Post('members')
   @AdminAccess('membership', 'write')
   add(@CurrentUser() user: AuthUser, @Body({ schema: addSchema }) b: AddMemberInput) {
-    return this.membership.add(user.id, b);
+    return this.membership.add(user, b);
   }
 
   @Get('members/:id')
   @AdminAccess('membership', 'read')
-  detail(@Param('id', { schema: uuidParam }) id: string) {
+  async detail(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.membership.assertMember(user, id);
     return this.membership.detail(id);
   }
 
   @Patch('members/:id')
   @AdminAccess('membership', 'write')
-  update(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: updateSchema }) b: UpdateMemberInput) {
+  async update(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: updateSchema }) b: UpdateMemberInput) {
+    await this.membership.assertMember(user, id);
+    if (b.regionId !== undefined && b.regionId !== user.scopeRegionId) centralOnly(user);
     return this.membership.update(id, b);
+  }
+
+  /** Delete a member added by mistake; refused once they have payments on record. */
+  @Delete('members/:id')
+  @AdminAccess('membership', 'delete')
+  @HttpCode(204)
+  async remove(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.membership.assertMember(user, id);
+    await this.membership.remove(id);
+  }
+
+  @Get('members/:id/remarks')
+  @AdminAccess('membership', 'read')
+  async remarks(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.membership.assertMember(user, id);
+    return this.membership.remarks(id);
+  }
+
+  @Post('members/:id/remarks')
+  @AdminAccess('membership', 'write')
+  async addRemark(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ body: z.string().trim().min(2).max(2000) }) }) b: { body: string }) {
+    await this.membership.assertMember(user, id);
+    return this.membership.addRemark(user.id, id, b.body);
+  }
+
+  @Delete('members/:id/remarks/:remarkId')
+  @AdminAccess('membership', 'write')
+  @HttpCode(204)
+  async removeRemark(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('remarkId', { schema: uuidParam }) remarkId: string) {
+    await this.membership.assertMember(user, id);
+    await this.membership.removeRemark(user, id, remarkId);
+  }
+
+  /** Every tag, with how many members (of the division) carry it. */
+  @Get('tags')
+  @AdminAccess('membership', 'read')
+  tags(@CurrentUser() user: AuthUser, @Query({ schema: divisionQuery }) q: { regionId?: string }) {
+    return this.membership.tags(divisionOf(user, q.regionId));
+  }
+
+  @Post('tags')
+  @AdminAccess('membership', 'write')
+  createTag(@Body({ schema: tagSchema }) b: z.infer<typeof tagSchema>) {
+    return this.membership.saveTag(b);
+  }
+
+  /** Tags are shared by every division, so renaming and deleting them is central. */
+  @Patch('tags/:id')
+  @AdminAccess('membership', 'write')
+  updateTag(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: tagSchema }) b: z.infer<typeof tagSchema>) {
+    centralOnly(user);
+    return this.membership.saveTag(b, id);
+  }
+
+  @Delete('tags/:id')
+  @AdminAccess('membership', 'write')
+  @HttpCode(204)
+  async removeTag(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    centralOnly(user);
+    await this.membership.removeTag(id);
+  }
+
+  /** Put tags on, or take them off, one or many members. */
+  @Post('tag-members')
+  @AdminAccess('membership', 'write')
+  @HttpCode(200)
+  tagMembers(@CurrentUser() user: AuthUser, @Body({ schema: tagMembersSchema }) b: z.infer<typeof tagMembersSchema>) {
+    return this.membership.tag(b, divisionOf(user));
   }
 
   @Post('members/:id/approve')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  approve(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: approveSchema }) b: z.infer<typeof approveSchema>) {
+  async approve(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: approveSchema }) b: z.infer<typeof approveSchema>) {
+    await this.membership.assertMember(user, id);
     return this.membership.approve(user.id, id, b);
   }
 
   @Post('members/:id/reject')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  reject(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+  async reject(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+    await this.membership.assertMember(user, id);
     return this.membership.reject(id, b.reason);
   }
 
@@ -248,7 +342,8 @@ export class MembershipAdminController {
   @Post('members/:id/status')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  status(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: statusSchema }) b: z.infer<typeof statusSchema>) {
+  async status(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: statusSchema }) b: z.infer<typeof statusSchema>) {
+    await this.membership.assertMember(user, id);
     return this.membership.setStatus(id, b.to, b.reason);
   }
 
@@ -256,28 +351,32 @@ export class MembershipAdminController {
   @Post('members/:id/remind')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  remind(@Param('id', { schema: uuidParam }) id: string) {
+  async remind(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.membership.assertMember(user, id);
     return this.membership.remind({ membershipId: id, manual: true });
   }
 
   /** Record money received (cash, bank) for this member; verified at once. */
   @Post('members/:id/payments')
   @AdminAccess('membership', 'write')
-  record(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: paymentSchema }) b: PaymentInput) {
+  async record(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: paymentSchema }) b: PaymentInput) {
+    await this.membership.assertMember(user, id);
     return this.membership.recordPayment(user.id, id, b);
   }
 
   @Post('members/:id/dues/:period/waive')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  waive(@Param('id', { schema: uuidParam }) id: string, @Param('period', { schema: period }) p: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+  async waive(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('period', { schema: period }) p: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+    await this.membership.assertMember(user, id);
     return this.membership.waive(id, p, b.reason);
   }
 
   @Post('members/:id/dues/:period/unwaive')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  unwaive(@Param('id', { schema: uuidParam }) id: string, @Param('period', { schema: period }) p: string) {
+  async unwaive(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('period', { schema: period }) p: string) {
+    await this.membership.assertMember(user, id);
     return this.membership.unwaive(id, p);
   }
 
@@ -285,34 +384,37 @@ export class MembershipAdminController {
   @Post('reminders')
   @AdminAccess('membership', 'write')
   @HttpCode(200)
-  remindAll() {
-    return this.membership.remind({ manual: true });
+  remindAll(@CurrentUser() user: AuthUser) {
+    return this.membership.remind({ manual: true, regionId: divisionOf(user) });
   }
 
   /** Payments people sent in (the review queue with status=submitted). */
   @Get('payments')
   @AdminAccess('payments', 'read')
-  payments(@Query({ schema: paymentsQuery }) q: z.infer<typeof paymentsQuery> & { status?: PaymentStatus; method?: PaymentMethod }) {
-    return this.membership.listPayments(q);
+  payments(@CurrentUser() user: AuthUser, @Query({ schema: paymentsQuery }) q: z.infer<typeof paymentsQuery> & { status?: PaymentStatus; method?: PaymentMethod }) {
+    return this.membership.listPayments({ ...q, regionId: divisionOf(user, q.regionId) });
   }
 
   @Post('payments/:id/verify')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  verify(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }) {
+  async verify(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }) {
+    await this.membership.assertPayment(user, id);
     return this.membership.verifyPayment(user.id, id, b.note);
   }
 
   @Post('payments/:id/reject')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  rejectPayment(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+  async rejectPayment(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: reasonSchema }) b: { reason: string }) {
+    await this.membership.assertPayment(user, id);
     return this.membership.rejectPayment(user.id, id, b.reason);
   }
 
   @Get('payments/:id/receipt')
   @AdminAccess('membership', 'read')
-  async receipt(@Param('id', { schema: uuidParam }) id: string, @Res() res: Response) {
+  async receipt(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Res() res: Response) {
+    await this.membership.assertPayment(user, id);
     const { pdf, filename } = await this.membership.receipt(id);
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${filename}"`, 'Cache-Control': 'private, no-store' }).send(pdf);
   }
@@ -320,8 +422,8 @@ export class MembershipAdminController {
   /** One month's dues for every member (the collection sheet); CSV with format=csv. */
   @Get('sheet')
   @AdminAccess('membership', 'read')
-  async sheet(@Query({ schema: z.object({ period, format: z.enum(['json', 'csv']).default('json') }) }) q: { period: string; format: 'json' | 'csv' }, @Res({ passthrough: true }) res: Response) {
-    const rows = await this.membership.sheet(q.period);
+  async sheet(@CurrentUser() user: AuthUser, @Query({ schema: divisionQuery.extend({ period, format: z.enum(['json', 'csv']).default('json') }) }) q: { period: string; regionId?: string; format: 'json' | 'csv' }, @Res({ passthrough: true }) res: Response) {
+    const rows = await this.membership.sheet(q.period, divisionOf(user, q.regionId));
     if (q.format === 'csv') {
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="dues-${q.period}.csv"` });
       return this.membership.sheetCsv(q.period, rows);
@@ -332,8 +434,8 @@ export class MembershipAdminController {
   /** Verified dues collected by month and method. */
   @Get('collections')
   @AdminAccess('membership', 'read')
-  collections(@Query({ schema: z.object({ from: isoDate, to: isoDate }) }) q: { from: string; to: string }) {
-    return this.membership.collections(q.from, q.to);
+  collections(@CurrentUser() user: AuthUser, @Query({ schema: divisionQuery.extend({ from: isoDate, to: isoDate }) }) q: { from: string; to: string; regionId?: string }) {
+    return this.membership.collections(q.from, q.to, divisionOf(user, q.regionId));
   }
 }
 

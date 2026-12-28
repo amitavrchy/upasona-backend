@@ -17,7 +17,7 @@ export class AdminPolicy {
       if (module === 'tenants') return false;
       if (module === 'messaging' && user.role === 'moderator' && tenant.messaging.moderators === false) return false;
     }
-    return this.permissions.can(user.role, module, action);
+    return this.permissions.canUser(user, module, action);
   }
 
   /** Any staff role at all (admin panel shell, own permissions). */

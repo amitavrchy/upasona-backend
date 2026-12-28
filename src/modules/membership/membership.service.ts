@@ -3,9 +3,10 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { OnEvent } from '@nestjs/event-emitter';
 import { aliasedTable, and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database, Executor } from '../../db/database.js';
-import { users } from '../../db/core.schema.js';
-import { isUniqueViolation } from '../../db/errors.js';
+import { regions, users } from '../../db/core.schema.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../db/errors.js';
 import { ref } from '../../db/ref.js';
+import { divisionOf } from '../../common/scope/division.js';
 import { SchedulerService } from '../../common/queue/scheduler.service.js';
 import { toMajor } from '../donations/donations.money.js';
 import { simpleReceiptPdf } from '../donations/donations.receipt.js';
@@ -14,11 +15,16 @@ import { SettingsService } from '../settings/settings.service.js';
 import { RedisCache } from '../../common/redis/redis.module.js';
 import type { AuthUser } from '../users/user.types.js';
 import {
+  committeeMembers,
+  committees,
   memberDues,
   memberNoSeq,
   memberPayments,
   memberReceiptSeq,
+  memberRemarks,
   memberRoles,
+  memberTagLinks,
+  memberTags,
   memberships,
   membershipTiers,
   type DuesStatus,
@@ -60,6 +66,8 @@ export interface AddMemberInput {
   fullName: string;
   tierId: string;
   roleId?: string | null;
+  regionId?: string | null;
+  tagIds?: string[];
   monthlyFee?: number;
   duesStartPeriod?: string;
   address?: string;
@@ -69,6 +77,7 @@ export interface AddMemberInput {
 export interface UpdateMemberInput {
   tierId?: string;
   roleId?: string | null;
+  regionId?: string | null;
   monthlyFee?: number;
   /** Also change the amount of months already owed but not yet paid. */
   applyToUnpaid?: boolean;
@@ -83,12 +92,21 @@ export interface MemberListQuery {
   status?: MembershipStatus;
   tierId?: string;
   roleId?: string;
+  /** One division, or 'none' for members without one. */
+  regionId?: string;
+  tagId?: string;
+  /** Became a member on or after this date. */
+  joinedFrom?: string;
   q?: string;
   /** Only members who owe at least one month. */
   owing?: boolean;
   limit: number;
   offset: number;
 }
+
+/** A member's tags as JSON, for list and detail rows. */
+const tagsOf = () =>
+  sql<{ id: string; name: string; color: string }[]>`(select coalesce(json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) order by t.name), '[]'::json) from ${memberTagLinks} l join ${memberTags} t on t.id = l.tag_id where l.membership_id = ${ref(memberships.id)})`;
 
 const memberNo = () => sql`'M-' || lpad(nextval('${sql.raw(memberNoSeq.seqName ?? 'member_no_seq')}')::text, 5, '0')`;
 const receiptNo = () => sql`'MD-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('${sql.raw(memberReceiptSeq.seqName ?? 'member_receipt_seq')}')::text, 6, '0')`;
@@ -138,16 +156,28 @@ export class MembershipService implements OnModuleInit {
   }
 
   /**
-   * Active members who hold a position, in the order of the positions. Anyone can read this, so it
-   * carries no contact details or member numbers and stays empty until an admin publishes it.
+   * The central committee of the current term; before one is set up, active members who hold a
+   * position (division committees left out). Anyone can read this, so it carries no contact
+   * details or member numbers and stays empty until an admin publishes it.
    */
   async committee() {
     if (!(await this.settings.get('sangathan.showCommittee'))) return [];
+    const term = await this.db
+      .select({ name: committeeMembers.fullName, role: committeeMembers.roleName })
+      .from(committeeMembers)
+      .innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
+      .where(and(eq(committees.status, 'active'), isNull(committees.regionId)))
+      .orderBy(asc(committeeMembers.sortOrder), asc(committeeMembers.createdAt))
+      .limit(200);
+    if (term.length) return term;
     return this.db
       .select({ name: memberships.fullName, role: memberRoles.name })
       .from(memberships)
       .innerJoin(memberRoles, eq(memberRoles.id, memberships.roleId))
-      .where(and(eq(memberships.status, 'active'), eq(memberRoles.active, true)))
+      .where(and(eq(memberships.status, 'active'), eq(memberRoles.active, true),
+          sql`not exists (select 1 from ${committeeMembers} cm join ${committees} c on c.id = cm.committee_id where cm.membership_id = ${ref(memberships.id)} and c.status = 'active' and c.region_id is not null)`,
+        ),
+      )
       .orderBy(asc(memberRoles.sortOrder), asc(memberRoles.createdAt), asc(memberships.approvedAt))
       .limit(200);
   }
@@ -286,7 +316,7 @@ export class MembershipService implements OnModuleInit {
       .returning();
     if (again) return this.memberView(again);
     try {
-      const [row] = await this.db.insert(memberships).values({ ...values, userId: user.id }).returning();
+      const [row] = await this.db.insert(memberships).values({ ...values, regionId: user.regionId, userId: user.id }).returning();
       return this.memberView(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('You already have a membership or an application under review');
@@ -428,19 +458,41 @@ export class MembershipService implements OnModuleInit {
     };
   }
 
+  /** 404 unless the member is in the division this staff member is limited to (central staff see everyone). */
+  async assertMember(user: Pick<AuthUser, 'scopeRegionId'>, id: string) {
+    const m = await this.row(id);
+    if (user.scopeRegionId && m.regionId !== user.scopeRegionId) throw new NotFoundException('Member not found');
+    return m;
+  }
+
+  async assertPayment(user: Pick<AuthUser, 'scopeRegionId'>, paymentId: string) {
+    if (!user.scopeRegionId) return;
+    const [p] = await this.db.select({ regionId: memberships.regionId }).from(memberPayments).innerJoin(memberships, eq(memberships.id, memberPayments.membershipId)).where(eq(memberPayments.id, paymentId));
+    if (p?.regionId !== user.scopeRegionId) throw new NotFoundException('Payment not found');
+  }
+
+  private inRegion(regionId?: string) {
+    if (!regionId) return undefined;
+    return regionId === 'none' ? isNull(memberships.regionId) : eq(memberships.regionId, regionId);
+  }
+
   async list(q: MemberListQuery) {
     const current = await this.currentPeriod();
     const term = q.q ? `%${q.q.replace(/[%_\\]/g, '\\$&')}%` : null;
     const owedMonths = sql<number>`(select count(*)::int from ${memberDues} d where d.membership_id = ${ref(memberships.id)} and d.status = 'due' and d.period <= ${current})`;
     const owedAmount = sql<number>`(select coalesce(sum(d.amount), 0) from ${memberDues} d where d.membership_id = ${ref(memberships.id)} and d.status = 'due' and d.period <= ${current})`.mapWith(Number);
     const rows = await this.db
-      .select({ ...this.memberColumns(), owedMonths, owedAmount })
+      .select({ ...this.memberColumns(), regionName: regions.name, tags: tagsOf(), owedMonths, owedAmount })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .innerJoin(membershipTiers, eq(membershipTiers.id, memberships.tierId))
       .leftJoin(memberRoles, eq(memberRoles.id, memberships.roleId))
+      .leftJoin(regions, eq(regions.id, memberships.regionId))
       .where(
         and(
+          this.inRegion(q.regionId),
+          q.tagId ? sql`exists (select 1 from ${memberTagLinks} l where l.membership_id = ${ref(memberships.id)} and l.tag_id = ${q.tagId})` : undefined,
+          q.joinedFrom ? gte(memberships.approvedAt, sql`${q.joinedFrom}::date`) : undefined,
           q.status ? eq(memberships.status, q.status) : undefined,
           q.tierId ? eq(memberships.tierId, q.tierId) : undefined,
           q.roleId ? eq(memberships.roleId, q.roleId) : undefined,
@@ -463,18 +515,20 @@ export class MembershipService implements OnModuleInit {
   async detail(id: string) {
     const m = await this.row(id);
     if (m.status === 'active') await this.ensureDues(m.id);
-    const [[u], names, dues, payments, summary] = await Promise.all([
+    const [[u], [extra], names, dues, payments, summary] = await Promise.all([
       this.db.select({ email: users.email, phone: users.phone, name: users.name, locale: users.locale }).from(users).where(eq(users.id, m.userId)),
+      this.db.select({ regionName: regions.name, tags: tagsOf() }).from(memberships).leftJoin(regions, eq(regions.id, memberships.regionId)).where(eq(memberships.id, id)),
       this.withNames(m),
       this.dues(m.id),
       this.payments(m.id),
       this.summary(m.id),
     ]);
-    return { ...m, ...names, user: u ?? null, summary, dues, payments: payments.map((p) => this.paymentView(p)) };
+    return { ...m, ...names, ...extra, user: u ?? null, summary, dues, payments: payments.map((p) => this.paymentView(p)) };
   }
 
   /** Admin adds someone directly: an existing account by email/phone, or a new one they can sign in to later. */
-  async add(adminId: string, input: AddMemberInput) {
+  async add(admin: Pick<AuthUser, 'id' | 'scopeRegionId'>, input: AddMemberInput) {
+    const regionId = divisionOf(admin, input.regionId);
     if (!input.email && !input.phone) throw new BadRequestException('Give the member’s email or phone');
     const tier = await this.tier(input.tierId);
     await this.role(input.roleId);
@@ -494,10 +548,14 @@ export class MembershipService implements OnModuleInit {
       source: 'admin' as const,
       statusReason: null,
       approvedAt: new Date(),
-      approvedBy: adminId,
+      approvedBy: admin.id,
       endedAt: null,
+      ...(regionId && { regionId }),
     };
     const [prior] = await this.db.select().from(memberships).where(eq(memberships.userId, userId));
+    if (admin.scopeRegionId && prior?.regionId && prior.regionId !== admin.scopeRegionId) {
+      throw new ConflictException('This person belongs to another division; ask the central office to move them');
+    }
     let row: Membership;
     if (prior) {
       // Someone who joined by signing up is moved to the type the admin chose; their paid months stay.
@@ -518,15 +576,115 @@ export class MembershipService implements OnModuleInit {
       if (!row) throw new ConflictException('The membership changed meanwhile; please reload');
     } else {
       try {
-        [row] = await this.db.insert(memberships).values({ ...values, userId, memberNo: memberNo() }).returning();
+        const [u] = await this.db.select({ regionId: users.regionId }).from(users).where(eq(users.id, userId));
+        [row] = await this.db.insert(memberships).values({ ...values, regionId: regionId ?? u?.regionId ?? null, userId, memberNo: memberNo() }).returning();
       } catch (error) {
         if (isUniqueViolation(error)) throw new ConflictException('This person is already a member');
         throw error;
       }
     }
     await this.ensureDues(row.id);
+    if (regionId) await this.shareDivision(userId, regionId);
+    if (input.tagIds?.length) await this.tag({ membershipIds: [row.id], add: input.tagIds, remove: [] });
     await this.notify(row, prior?.status === 'pending' ? 'approved' : 'added', { tier: tier.name, memberNo: row.memberNo ?? '' });
     return this.detail(row.id);
+  }
+
+  /** The app uses the person's division for prayer times and sadhay pushes: fill it in if they never chose one. */
+  private async shareDivision(userId: string, regionId: string) {
+    await this.db.update(users).set({ regionId }).where(and(eq(users.id, userId), isNull(users.regionId)));
+  }
+
+  /** Someone picked their division in the app: a member without one gets it (staff decide after that). */
+  @OnEvent('user.region')
+  async onUserRegion(e: { userId: string; regionId: string }) {
+    await this.db.update(memberships).set({ regionId: e.regionId }).where(and(eq(memberships.userId, e.userId), isNull(memberships.regionId)));
+  }
+
+  /**
+   * Take a member off the list for good (someone added by mistake, a duplicate). Their dues and
+   * remarks go too, so it is refused once money was received: that would change the accounts.
+   */
+  async remove(id: string) {
+    const m = await this.row(id);
+    await this.db.transaction(async (tx) => {
+      await tx.select({ id: memberships.id }).from(memberships).where(eq(memberships.id, id)).for('update');
+      const [paid] = await tx.select({ id: memberPayments.id }).from(memberPayments).where(and(eq(memberPayments.membershipId, id), inArray(memberPayments.status, ['verified', 'submitted']))).limit(1);
+      if (paid) throw new ConflictException('This member has payments on record. End the membership instead, so the accounts stay right.');
+      await tx.delete(memberships).where(eq(memberships.id, id));
+    });
+    await this.cache.del(this.premiumKey(m.userId));
+  }
+
+  // ---------- admin: tags and remarks ----------
+
+  tags(regionId?: string) {
+    return this.db
+      .select({
+        id: memberTags.id,
+        name: memberTags.name,
+        color: memberTags.color,
+        members: sql<number>`(select count(*)::int from ${memberTagLinks} l join ${memberships} m on m.id = l.membership_id where l.tag_id = ${ref(memberTags.id)} ${regionId ? sql`and m.region_id = ${regionId}` : sql``})`,
+      })
+      .from(memberTags)
+      .orderBy(asc(memberTags.name));
+  }
+
+  async saveTag(input: { name: string; color?: string }, id?: string) {
+    try {
+      const [row] = id ? await this.db.update(memberTags).set(input).where(eq(memberTags.id, id)).returning() : await this.db.insert(memberTags).values(input).returning();
+      if (!row) throw new NotFoundException('Tag not found');
+      return row;
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('A tag with this name already exists');
+      throw error;
+    }
+  }
+
+  async removeTag(id: string) {
+    const rows = await this.db.delete(memberTags).where(eq(memberTags.id, id)).returning({ id: memberTags.id });
+    if (!rows.length) throw new NotFoundException('Tag not found');
+  }
+
+  /** Put tags on, or take them off, one or many members. With a division, only its members change. */
+  async tag(input: { membershipIds: string[]; add: string[]; remove: string[] }, regionId?: string) {
+    const own = await this.db.select({ id: memberships.id }).from(memberships).where(and(inArray(memberships.id, input.membershipIds), this.inRegion(regionId)));
+    if (own.length !== new Set(input.membershipIds).size) throw new NotFoundException('Member not found');
+    const ids = own.map((o) => o.id);
+    try {
+      await this.db.transaction(async (tx) => {
+        if (input.remove.length) await tx.delete(memberTagLinks).where(and(inArray(memberTagLinks.membershipId, ids), inArray(memberTagLinks.tagId, input.remove)));
+        if (input.add.length) await tx.insert(memberTagLinks).values(ids.flatMap((membershipId) => input.add.map((tagId) => ({ membershipId, tagId })))).onConflictDoNothing();
+      });
+    } catch (error) {
+      if (isForeignKeyViolation(error)) throw new BadRequestException('Unknown tag');
+      throw error;
+    }
+    return { members: ids.length };
+  }
+
+  remarks(membershipId: string) {
+    return this.db
+      .select({ id: memberRemarks.id, body: memberRemarks.body, createdBy: memberRemarks.createdBy, authorName: users.name, createdAt: memberRemarks.createdAt, updatedAt: memberRemarks.updatedAt })
+      .from(memberRemarks)
+      .leftJoin(users, eq(users.id, memberRemarks.createdBy))
+      .where(eq(memberRemarks.membershipId, membershipId))
+      .orderBy(desc(memberRemarks.createdAt))
+      .limit(200);
+  }
+
+  async addRemark(adminId: string, membershipId: string, body: string) {
+    const [row] = await this.db.insert(memberRemarks).values({ membershipId, body, createdBy: adminId }).returning();
+    return row;
+  }
+
+  /** A remark is removed by whoever wrote it, or a super admin. */
+  async removeRemark(user: Pick<AuthUser, 'id' | 'role'>, membershipId: string, remarkId: string) {
+    const rows = await this.db
+      .delete(memberRemarks)
+      .where(and(eq(memberRemarks.id, remarkId), eq(memberRemarks.membershipId, membershipId), user.role === 'super_admin' ? undefined : eq(memberRemarks.createdBy, user.id)))
+      .returning({ id: memberRemarks.id });
+    if (!rows.length) throw new NotFoundException('Remark not found, or written by someone else');
   }
 
   private async findOrCreateUser(email: string | undefined, phone: string | undefined, name: string) {
@@ -631,6 +789,7 @@ export class MembershipService implements OnModuleInit {
           tierId: tier?.id ?? m.tierId,
           currency: tier?.currency ?? m.currency,
           roleId: input.roleId === undefined ? m.roleId : input.roleId,
+          regionId: input.regionId === undefined ? m.regionId : input.regionId,
           monthlyFee: fee ?? m.monthlyFee,
           fullName: input.fullName ?? m.fullName,
           phone: input.phone === undefined ? m.phone : input.phone,
@@ -659,6 +818,7 @@ export class MembershipService implements OnModuleInit {
       return row;
     });
     if (updated.status === 'active') await this.ensureDues(id);
+    if (input.regionId) await this.shareDivision(m.userId, input.regionId);
     if (feeChanged && ['active', 'suspended'].includes(updated.status)) await this.notify(updated, 'fee', { amount: moneyText(updated.monthlyFee, updated.currency) });
     return this.detail(id);
   }
@@ -688,7 +848,7 @@ export class MembershipService implements OnModuleInit {
 
   // ---------- admin: payments ----------
 
-  async listPayments(q: { status?: PaymentStatus; method?: PaymentMethod; membershipId?: string; q?: string; from?: string; to?: string; limit: number; offset: number }) {
+  async listPayments(q: { regionId?: string; status?: PaymentStatus; method?: PaymentMethod; membershipId?: string; q?: string; from?: string; to?: string; limit: number; offset: number }) {
     const term = q.q ? `%${q.q.replace(/[%_\\]/g, '\\$&')}%` : null;
     const reviewer = aliasedTable(users, 'reviewer');
     return this.db
@@ -702,6 +862,7 @@ export class MembershipService implements OnModuleInit {
       .leftJoin(reviewer, eq(reviewer.id, memberPayments.reviewedBy))
       .where(
         and(
+          this.inRegion(q.regionId),
           q.status ? eq(memberPayments.status, q.status) : undefined,
           q.method ? eq(memberPayments.method, q.method) : undefined,
           q.membershipId ? eq(memberPayments.membershipId, q.membershipId) : undefined,
@@ -817,26 +978,28 @@ export class MembershipService implements OnModuleInit {
 
   // ---------- admin: overview and reports ----------
 
-  async overview() {
+  async overview(regionId?: string) {
+    const own = this.inRegion(regionId);
     const current = await this.currentPeriod();
-    const byStatus = await this.db.select({ status: memberships.status, n: sql<number>`count(*)::int` }).from(memberships).groupBy(memberships.status);
+    const byStatus = await this.db.select({ status: memberships.status, n: sql<number>`count(*)::int` }).from(memberships).where(own).groupBy(memberships.status);
     const byTier = await this.db
       .select({ tierId: membershipTiers.id, name: membershipTiers.name, n: sql<number>`count(${memberships.id})::int` })
       .from(membershipTiers)
-      .leftJoin(memberships, and(eq(memberships.tierId, membershipTiers.id), eq(memberships.status, 'active')))
+      .leftJoin(memberships, and(eq(memberships.tierId, membershipTiers.id), eq(memberships.status, 'active'), own))
       .groupBy(membershipTiers.id)
       .orderBy(asc(membershipTiers.sortOrder));
-    const [review] = await this.db.select({ n: sql<number>`count(*)::int` }).from(memberPayments).where(eq(memberPayments.status, 'submitted'));
+    const [review] = await this.db.select({ n: sql<number>`count(*)::int` }).from(memberPayments).innerJoin(memberships, eq(memberships.id, memberPayments.membershipId)).where(and(eq(memberPayments.status, 'submitted'), own));
     const thisMonth = await this.db
       .select({ currency: memberDues.currency, owed: sql<number>`count(*) filter (where ${memberDues.status} = 'due')::int`, paid: sql<number>`count(*) filter (where ${memberDues.status} = 'paid')::int`, collected: sql<number>`coalesce(sum(${memberDues.amount}) filter (where ${memberDues.status} = 'paid'), 0)`.mapWith(Number), expected: sql<number>`coalesce(sum(${memberDues.amount}) filter (where ${memberDues.status} <> 'waived'), 0)`.mapWith(Number) })
       .from(memberDues)
-      .where(eq(memberDues.period, current))
+      .innerJoin(memberships, eq(memberships.id, memberDues.membershipId))
+      .where(and(eq(memberDues.period, current), own))
       .groupBy(memberDues.currency);
     const outstanding = await this.db
       .select({ currency: memberDues.currency, members: sql<number>`count(distinct ${memberDues.membershipId})::int`, amount: sql<number>`coalesce(sum(${memberDues.amount}), 0)`.mapWith(Number) })
       .from(memberDues)
       .innerJoin(memberships, eq(memberships.id, memberDues.membershipId))
-      .where(and(eq(memberDues.status, 'due'), lte(memberDues.period, current), inArray(memberships.status, ['active', 'suspended'])))
+      .where(and(eq(memberDues.status, 'due'), lte(memberDues.period, current), inArray(memberships.status, ['active', 'suspended']), own))
       .groupBy(memberDues.currency);
     return {
       currentPeriod: current,
@@ -849,7 +1012,7 @@ export class MembershipService implements OnModuleInit {
   }
 
   /** Every member's dues for one month: the treasurer's collection sheet. */
-  async sheet(period: string) {
+  async sheet(period: string, regionId?: string) {
     await this.ensureDues();
     const d = aliasedTable(memberDues, 'd');
     return this.db
@@ -874,7 +1037,7 @@ export class MembershipService implements OnModuleInit {
       .leftJoin(memberRoles, eq(memberRoles.id, memberships.roleId))
       .leftJoin(d, and(eq(d.membershipId, memberships.id), eq(d.period, period)))
       .leftJoin(memberPayments, eq(memberPayments.id, d.paymentId))
-      .where(or(inArray(memberships.status, ['active', 'suspended']), sql`${d.id} is not null`))
+      .where(and(this.inRegion(regionId), or(inArray(memberships.status, ['active', 'suspended']), sql`${d.id} is not null`)))
       .orderBy(asc(memberships.memberNo));
   }
 
@@ -895,12 +1058,13 @@ export class MembershipService implements OnModuleInit {
   }
 
   /** Verified collections by month paid and method. */
-  async collections(from: string, to: string) {
+  async collections(from: string, to: string, regionId?: string) {
     const month = sql<string>`to_char(${memberPayments.paidOn}, 'YYYY-MM')`;
     return this.db
       .select({ month, method: memberPayments.method, currency: memberPayments.currency, count: sql<number>`count(*)::int`, amount: sql<number>`coalesce(sum(${memberPayments.amount}), 0)`.mapWith(Number) })
       .from(memberPayments)
-      .where(and(eq(memberPayments.status, 'verified'), gte(memberPayments.paidOn, from), lte(memberPayments.paidOn, to)))
+      .innerJoin(memberships, eq(memberships.id, memberPayments.membershipId))
+      .where(and(this.inRegion(regionId), eq(memberPayments.status, 'verified'), gte(memberPayments.paidOn, from), lte(memberPayments.paidOn, to)))
       .groupBy(month, memberPayments.method, memberPayments.currency)
       .orderBy(month, memberPayments.method);
   }
@@ -958,7 +1122,7 @@ export class MembershipService implements OnModuleInit {
     if (!code) return null;
     const [tier] = await this.db.select().from(membershipTiers).where(and(eq(membershipTiers.code, code), eq(membershipTiers.active, true)));
     if (!tier) return null;
-    const [u] = await this.db.select({ name: users.name, phone: users.phone, email: users.email, role: users.role }).from(users).where(eq(users.id, userId));
+    const [u] = await this.db.select({ name: users.name, phone: users.phone, email: users.email, role: users.role, regionId: users.regionId }).from(users).where(eq(users.id, userId));
     if (!u) return null;
     const [row] = await this.db
       .insert(memberships)
@@ -971,6 +1135,7 @@ export class MembershipService implements OnModuleInit {
         currency: tier.currency,
         fullName: u.name?.trim() || u.phone || u.email || 'Member',
         phone: u.phone,
+        regionId: u.regionId,
         duesStartPeriod: await this.currentPeriod(),
         appliedAt: new Date(),
         approvedAt: new Date(),
@@ -1033,7 +1198,7 @@ export class MembershipService implements OnModuleInit {
    * Push a dues reminder to active members who owe (months awaiting review don't count).
    * The scheduled run skips anyone reminded in the last 20 hours; an admin's manual run doesn't.
    */
-  async remind(opts: { membershipId?: string; manual?: boolean; dueIn?: number; period?: string }) {
+  async remind(opts: { membershipId?: string; regionId?: string; manual?: boolean; dueIn?: number; period?: string }) {
     const current = laterPeriod(await this.currentPeriod(), opts.period ?? '0000-00');
     const owing = await this.db
       .select({ id: memberships.id, userId: memberships.userId, currency: memberDues.currency, months: sql<number>`count(*)::int`, amount: sql<number>`sum(${memberDues.amount})`.mapWith(Number) })
@@ -1044,6 +1209,7 @@ export class MembershipService implements OnModuleInit {
           eq(memberships.status, 'active'),
           this.owedWhere(current),
           opts.membershipId ? eq(memberships.id, opts.membershipId) : undefined,
+          this.inRegion(opts.regionId),
           opts.manual ? undefined : or(isNull(memberships.lastReminderAt), lt(memberships.lastReminderAt, sql`now() - interval '20 hours'`)),
         ),
       )
@@ -1094,7 +1260,12 @@ export class MembershipService implements OnModuleInit {
   async exportData(userId: string) {
     const [m] = await this.db.select().from(memberships).where(eq(memberships.userId, userId));
     if (!m) return { membership: null };
-    const [dues, payments] = await Promise.all([this.dues(m.id), this.payments(m.id)]);
-    return { membership: this.memberView(m), dues, payments: payments.map((p) => this.paymentView(p)) };
+    const [dues, payments, tags, remarks] = await Promise.all([
+      this.dues(m.id),
+      this.payments(m.id),
+      this.db.select({ name: memberTags.name }).from(memberTagLinks).innerJoin(memberTags, eq(memberTags.id, memberTagLinks.tagId)).where(eq(memberTagLinks.membershipId, m.id)),
+      this.db.select({ body: memberRemarks.body, createdAt: memberRemarks.createdAt }).from(memberRemarks).where(eq(memberRemarks.membershipId, m.id)),
+    ]);
+    return { membership: this.memberView(m), tags: tags.map((t) => t.name), remarks, dues, payments: payments.map((p) => this.paymentView(p)) };
   }
 }

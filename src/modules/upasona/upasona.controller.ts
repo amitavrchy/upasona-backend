@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Logger, Param, Post, Put, Query } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { uuidParam } from '../../common/content/admin-crud.factory.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
+import { sunTimesSchema } from '../settings/settings.registry.js';
 import type { AuthUser } from '../users/user.types.js';
 import { UpasonaAdminService } from './upasona.admin.service.js';
 import { UpasonaReminders } from './upasona.reminders.js';
@@ -147,7 +148,12 @@ export class UpasonaUserController {
 @ApiBearerAuth()
 @Controller('admin/upasona')
 export class UpasonaAdminController {
-  constructor(private readonly admin: UpasonaAdminService) {}
+  private readonly logger = new Logger(UpasonaAdminController.name);
+
+  constructor(
+    private readonly admin: UpasonaAdminService,
+    private readonly reminders: UpasonaReminders,
+  ) {}
 
   /** Calendar preview of a region's timetable with per-day issues. */
   @Get('schedule-tools/calendar')
@@ -160,6 +166,22 @@ export class UpasonaAdminController {
   @AdminAccess('upasona', 'read')
   validate(@Query({ schema: validateQuery }) q: z.infer<typeof validateQuery>) {
     return this.admin.validate(q);
+  }
+
+  /** Whether times follow sunrise and sunset, and how many minutes before or after. */
+  @Get('sun-times')
+  @AdminAccess('upasona', 'read')
+  sunTimes() {
+    return this.admin.sunTimes();
+  }
+
+  @Put('sun-times')
+  @AdminAccess('upasona', 'write')
+  async setSunTimes(@Body({ schema: sunTimesSchema }) body: z.infer<typeof sunTimesSchema>, @CurrentUser() user: AuthUser) {
+    const saved = await this.admin.setSunTimes(body, user.id);
+    // Pushes planned at the old times send nothing; plan the new ones without holding up the answer.
+    void this.reminders.planAll().catch((error: Error) => this.logger.error(`Replanning after a time change failed: ${error.message}`));
+    return saved;
   }
 
   @Post('schedule-tools/copy-forward')

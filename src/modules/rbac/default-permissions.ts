@@ -6,6 +6,23 @@ const CONTENT: AdminModule[] = [
   'translations', 'chatbot', 'videos',
 ];
 
+/**
+ * What staff limited to one division may open at all, on top of their role's permissions. Every
+ * route of the full modules filters by division; the others hold no personal data and are read
+ * for form pickers (regions, sources) or posters (media). Anything not listed (users, messaging,
+ * audit, pandits, forum…) shows other divisions' people, so it stays with central staff.
+ */
+export const DIVISION_ACCESS: Partial<Record<AdminModule, readonly AdminAction[]>> = {
+  membership: ADMIN_ACTIONS,
+  payments: ADMIN_ACTIONS,
+  funds: ADMIN_ACTIONS,
+  donations: ADMIN_ACTIONS,
+  events: ADMIN_ACTIONS,
+  regions: ['read'],
+  sources: ['read'],
+  media: ['read', 'write'],
+};
+
 export type PermissionMatrix = Partial<Record<UserRole, Partial<Record<AdminModule, AdminAction[]>>>>;
 
 /** Starting matrix; Super Admin can change it from the admin panel (role_permissions table). */
@@ -34,6 +51,8 @@ export function defaultPermissions(): PermissionMatrix {
   // Membership holds people's contact details and money: editors manage it, reviewers only read it.
   editor.membership = ['read', 'write'];
   reviewer.membership = ['read'];
+  // The organisation's accounts: editors keep them; removing an entry stays with super admins.
+  editor.funds = ['read', 'write'];
   editor.messaging = ['read', 'write'];
   editor.payments = ['read', 'review'];
   // Tenants (organisations, their apps and schemas) are platform business: super admins of the main app only.

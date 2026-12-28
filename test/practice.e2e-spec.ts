@@ -47,6 +47,41 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
       }
     });
 
+    it('takes the times from sunrise and sunset, moved by the minutes the staff set', async () => {
+      const zone = 'Asia/Dhaka';
+      const schedule = async (query = `regionId=${regionId}`) => (await ctx.http().get(`/upasona/schedule?${query}`).expect(200)).body;
+      const sunrise = (await ctx.http().get(`/panjika/day?date=${today}&region=${regionId}`).expect(200)).body.sunrise as string;
+      const minute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
+
+      // On by default, without a single schedule entry: both sessions every day.
+      const before = await schedule();
+      expect(before.days).toHaveLength(35);
+      expect(before.missingDates).toEqual([]);
+      expect(before.days[0].morning).toMatchObject({ windowMinutes: 60, sun: { event: 'sunrise', offsetMinutes: 0 } });
+      expect(minute(before.days[0].morning.startsAt)).toBe(minute(sunrise));
+      expect(before.sessions[before.days[0].evening.sessionId].slug).toBe('sandhya');
+
+      await ctx.http().put('/admin/upasona/sun-times').set(user.auth).send({ enabled: true, morningOffsetMinutes: 0, eveningOffsetMinutes: 0 }).expect(403);
+      await ctx.http().put('/admin/upasona/sun-times').set(admin.auth).send({ enabled: true, morningOffsetMinutes: -181, eveningOffsetMinutes: 0 }).expect(400);
+      await ctx.http().put('/admin/upasona/sun-times').set(admin.auth).send({ enabled: true, morningOffsetMinutes: -30, eveningOffsetMinutes: 15 }).expect(200);
+      const moved = await schedule();
+      expect(minute(moved.days[0].morning.startsAt)).toBe(minute(sunrise) - 30);
+      expect(minute(moved.days[0].evening.startsAt)).toBe(minute(before.days[0].evening.startsAt) + 15);
+      const local = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(moved.days[0].morning.startsAt));
+      expect(moved.days[0].morning.time).toBe(local);
+
+      const cal = await ctx.http().get(`/admin/upasona/schedule-tools/calendar?regionId=${regionId}&from=${today}&days=3`).set(admin.auth).expect(200);
+      expect(cal.body).toMatchObject({ bySun: true });
+      expect(cal.body.days[0]).toMatchObject({ morning: { id: null, time: local, sun: { event: 'sunrise' } }, issues: [] });
+      const report = await ctx.http().get(`/admin/upasona/schedule-tools/validate?regionId=${regionId}`).set(admin.auth).expect(200);
+      expect(report.body.regions[0]).toMatchObject({ bySun: true, errors: 0, warnings: 0 });
+
+      // Off: the typed schedule counts again (the tests below).
+      const off = await ctx.http().put('/admin/upasona/sun-times').set(admin.auth).send({ enabled: false, morningOffsetMinutes: -30, eveningOffsetMinutes: 15 }).expect(200);
+      expect(off.body.enabled).toBe(false);
+      expect((await schedule()).days).toEqual([]);
+    });
+
     it('rejects an invalid CSV with a per-row report, then imports a valid one', async () => {
       const bad = `region,date,slot,time,session\nbd-dhaka,${today},morning,25:00,pratah\nnowhere,${today},evening,17:30,sandhya\n`;
       const report = await ctx.http().post('/admin/upasona/schedule-tools/import').set(admin.auth).send({ csv: bad }).expect(200);

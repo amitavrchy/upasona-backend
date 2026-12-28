@@ -7,7 +7,10 @@ import { regions } from '../../db/core.schema.js';
 import { RedisCache } from '../../common/redis/redis.module.js';
 import { parseCsv } from '../../common/content/csv.js';
 import { addDays, dateRange, daysBetween, isoDate, localDate } from '../../common/time/dates.js';
+import { SettingsService } from '../settings/settings.service.js';
+import type { SunTimesSetting } from '../settings/settings.registry.js';
 import { SLOTS, upasonaSchedules, upasonaSessions, type UpasonaSlot } from './upasona.schema.js';
+import { DEFAULT_WINDOW_MINUTES, UpasonaService, type Region, type SunInfo } from './upasona.service.js';
 import { hhmm } from './upasona.schemas.js';
 
 export interface ScheduleIssue {
@@ -69,6 +72,8 @@ export class UpasonaAdminService {
   constructor(
     @InjectDrizzle() private readonly db: Database,
     private readonly cache: RedisCache,
+    private readonly settings: SettingsService,
+    private readonly upasona: UpasonaService,
   ) {}
 
   private invalidate() {
@@ -100,6 +105,34 @@ export class UpasonaAdminService {
       .orderBy(asc(upasonaSchedules.date), asc(upasonaSchedules.slot));
   }
 
+  /** Schedule entries with the times people get: by the sun when that is on (then every day has both). */
+  private async effectiveRows(region: Region, from: string, to: string) {
+    const [typed, sun] = await Promise.all([this.rows(region.id, from, to), this.upasona.sunSlots(region, from, to)]);
+    const byKey = new Map(typed.map((r) => [`${r.date}|${r.slot}`, r]));
+    const none = { id: null, windowMinutes: DEFAULT_WINDOW_MINUTES, sessionId: null, note: null, sessionTitle: null, sessionStatus: null };
+    const rows = sun
+      ? dateRange(from, to).flatMap((date) =>
+          SLOTS.flatMap((slot) => {
+            const row = byKey.get(`${date}|${slot}`);
+            const at = sun.get(`${date}|${slot}`);
+            if (at) return [{ ...none, ...row, date, slot, time: at.time, sun: at.sun as SunInfo | null }];
+            return row ? [{ ...row, sun: null as SunInfo | null }] : [];
+          }),
+        )
+      : typed.map((r) => ({ ...r, sun: null as SunInfo | null }));
+    return { rows, bySun: sun !== null };
+  }
+
+  sunTimes() {
+    return this.settings.get('upasona.sunTimes');
+  }
+
+  async setSunTimes(value: SunTimesSetting, actorId: string) {
+    const saved = await this.settings.set('upasona.sunTimes', value, actorId);
+    await this.invalidate();
+    return saved.value as SunTimesSetting;
+  }
+
   private async sessionContext() {
     const all = await this.db.select({ id: upasonaSessions.id, slug: upasonaSessions.slug, slot: upasonaSessions.slot, status: upasonaSessions.status }).from(upasonaSessions);
     const published = all.filter((s) => s.status === 'published');
@@ -114,7 +147,7 @@ export class UpasonaAdminService {
   async calendar(regionId: string, from: string, days: number) {
     const region = await this.region(regionId);
     const to = addDays(from, days - 1);
-    const [rows, ctx] = await Promise.all([this.rows(regionId, from, to), this.sessionContext()]);
+    const [{ rows, bySun }, ctx] = await Promise.all([this.effectiveRows(region, from, to), this.sessionContext()]);
     const issues = validateRows(
       rows.map((r) => ({ ...r, time: r.time.slice(0, 5) })),
       dateRange(from, to),
@@ -127,7 +160,7 @@ export class UpasonaAdminService {
       evening: rows.find((r) => r.date === date && r.slot === 'evening') ?? null,
       issues: issues.filter((i) => i.date === date),
     }));
-    return { region: { id: region.id, code: region.code, timezone: region.timezone }, from, to, days: days_ };
+    return { region: { id: region.id, code: region.code, timezone: region.timezone }, from, to, bySun, days: days_ };
   }
 
   /**
@@ -141,7 +174,7 @@ export class UpasonaAdminService {
     for (const region of list) {
       const from = opts.from ?? localDate(region.timezone);
       const to = addDays(from, opts.days - 1);
-      const rows = await this.rows(region.id, from, to);
+      const { rows, bySun } = await this.effectiveRows(region, from, to);
       const issues = validateRows(
         rows.map((r) => ({ ...r, time: r.time.slice(0, 5) })),
         dateRange(from, to),
@@ -153,7 +186,8 @@ export class UpasonaAdminService {
         .from(upasonaSchedules)
         .where(eq(upasonaSchedules.regionId, region.id));
       const coverageDays = last ? Math.max(0, daysBetween(localDate(region.timezone), last) + 1) : 0;
-      if (coverageDays < 30) {
+      // By the sun there is a time for every day, however far the typed schedule reaches.
+      if (!bySun && coverageDays < 30) {
         issues.push({ date: last ?? from, level: 'warning', code: 'coverage', message: `Schedule covers only ${coverageDays} days ahead (30 needed for offline alarms)` });
       }
       report.push({
@@ -161,6 +195,7 @@ export class UpasonaAdminService {
         from,
         to,
         coverageDays,
+        bySun,
         errors: issues.filter((i) => i.level === 'error').length,
         warnings: issues.filter((i) => i.level === 'warning').length,
         issues,

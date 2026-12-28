@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { validateRows } from './upasona.admin.service.js';
 import { planReminders } from './upasona.reminders.js';
 import { DEFAULT_SLOT_PREFS, weekdayOf } from './upasona.schema.js';
-import { alarmAt, dayStatus } from './upasona.service.js';
+import { sunTimes } from '../panjika/panjika.astro.js';
+import { alarmAt, dayStatus, sunSlot } from './upasona.service.js';
 
 describe('upasona logic', () => {
   const entry = { time: '05:30', startsAt: '2026-12-10T23:30:00.000Z' }; // 05:30 Asia/Dhaka
@@ -92,6 +93,38 @@ describe('upasona logic', () => {
     const s = withoutDefaults(z.object({ a: z.string(), t: z.enum(['x', 'y']).default('x') }));
     expect(s.parse({})).toEqual({});
     expect(s.parse({ t: 'y' })).toEqual({ t: 'y' });
+  });
+});
+
+describe('upasona times by the sun', () => {
+  const dhaka = { latitude: 23.8103, longitude: 90.4125, timezone: 'Asia/Dhaka' };
+  const hm = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' }).format(d);
+  const minutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+
+  it('agrees with the published sunrise and sunset of Dhaka in winter and summer', () => {
+    for (const [date, rise, set] of [
+      ['2026-01-01', '06:41', '17:24'],
+      ['2026-06-21', '05:11', '18:49'],
+    ]) {
+      const s = sunTimes(date, dhaka);
+      expect(Math.abs(minutes(hm(s.sunrise!)) - minutes(rise))).toBeLessThanOrEqual(2);
+      expect(Math.abs(minutes(hm(s.sunset!)) - minutes(set))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('is earlier in the east: Sylhet before Rajshahi', () => {
+    const sylhet = sunTimes('2026-12-28', { ...dhaka, latitude: 24.8949, longitude: 91.8687 }).sunrise!;
+    const rajshahi = sunTimes('2026-12-28', { ...dhaka, latitude: 24.3745, longitude: 88.6042 }).sunrise!;
+    expect(rajshahi.getTime() - sylhet.getTime()).toBeGreaterThan(8 * 60_000);
+  });
+
+  it('moves by the offset and drops the seconds', () => {
+    const s = sunSlot('sunrise', new Date('2026-12-28T00:38:41Z'), -30, 'Asia/Dhaka');
+    expect(s).toEqual({ time: '06:08', startsAtEpoch: Date.parse('2026-12-28T00:08:00Z') / 1000, sun: { event: 'sunrise', at: '2026-12-28T00:38:00.000Z', offsetMinutes: -30 } });
+  });
+
+  it('has none in the polar night', () => {
+    expect(sunTimes('2026-12-21', { latitude: 78.2, longitude: 15.6, timezone: 'Arctic/Longyearbyen' })).toEqual({ sunrise: null, sunset: null });
   });
 });
 

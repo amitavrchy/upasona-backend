@@ -23,7 +23,7 @@ export class RbacController {
   @Get('me')
   @Can(AdminPolicy, 'staff')
   async me(@CurrentUser() user: AuthUser) {
-    const permissions = { ...(await this.permissions.forRole(user.role)) };
+    const permissions = { ...(await this.permissions.forUser(user)) };
     const { tenant } = currentTenant();
     if (tenant) {
       // Same rules as AdminPolicy, so the console only shows what will work here.
@@ -32,6 +32,8 @@ export class RbacController {
     }
     return {
       role: user.role,
+      /** The one division this staff member works in; null = central. */
+      division: user.scopeRegionId ? await this.permissions.division(user.scopeRegionId) : null,
       permissions,
       tenant: tenant ? { code: tenant.code, name: tenant.name, appName: tenant.branding.appName, primaryColor: tenant.branding.primaryColor ?? null, status: tenant.status } : null,
     };

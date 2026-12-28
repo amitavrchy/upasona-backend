@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-o
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
 import { isUniqueViolation } from '../../db/errors.js';
+import { memberOf } from '../../common/scope/division.js';
 import { MediaService } from '../media/media.service.js';
 import { memberships } from '../membership/membership.schema.js';
 import { moneyText } from '../membership/membership.service.js';
@@ -24,6 +25,8 @@ export interface InviteInput {
   regionIds?: string[];
   /** Every active member. */
   allMembers?: boolean;
+  /** Only members of this division are invited, whatever the other choices say. */
+  onlyRegionId?: string;
   /** Override the event's contribution for these invitees (minor units); null = none. */
   contributionAmount?: number | null;
 }
@@ -88,6 +91,11 @@ export class OnusthanService {
       const rows = await this.db.select({ id: users.id }).from(users).where(and(inArray(users.regionId, input.regionIds), eq(users.disabled, false), eq(users.platformStaff, false)));
       rows.forEach((r) => ids.add(r.id));
     }
+    if (input.onlyRegionId && ids.size) {
+      const own = await this.db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.regionId, input.onlyRegionId), inArray(memberships.userId, [...ids])));
+      ids.clear();
+      own.forEach((r) => ids.add(r.userId));
+    }
     if (!ids.size) throw new BadRequestException('Nobody matched: choose people, membership types or divisions');
     if (ids.size > 20_000) throw new BadRequestException('Too many people at once');
     const amount = input.contributionAmount === undefined ? e.contributionAmount : input.contributionAmount;
@@ -111,8 +119,15 @@ export class OnusthanService {
     return { removed: true };
   }
 
-  /** Everyone invited, with their answer and contribution; the totals on top. */
-  async invites(eventId: string, q: { contribution?: ContributionStatus; status?: InviteStatus } = {}) {
+  /** Whether a member belongs to the division a staff member is limited to. */
+  async assertMemberOf(userId: string, regionId?: string) {
+    if (!regionId) return;
+    const [m] = await this.db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.regionId, regionId)));
+    if (!m) throw new NotFoundException('Member not found');
+  }
+
+  /** Everyone invited (of one division, if given), with their answer and contribution; the totals on top. */
+  async invites(eventId: string, q: { contribution?: ContributionStatus; status?: InviteStatus; regionId?: string } = {}) {
     const e = await this.event(eventId);
     const rows = await this.db
       .select({
@@ -137,7 +152,7 @@ export class OnusthanService {
       .from(eventInvites)
       .innerJoin(users, eq(users.id, eventInvites.userId))
       .leftJoin(memberships, eq(memberships.userId, eventInvites.userId))
-      .where(and(eq(eventInvites.eventId, eventId), q.contribution ? eq(eventInvites.contributionStatus, q.contribution) : undefined, q.status ? eq(eventInvites.status, q.status) : undefined))
+      .where(and(eq(eventInvites.eventId, eventId), q.contribution ? eq(eventInvites.contributionStatus, q.contribution) : undefined, q.status ? eq(eventInvites.status, q.status) : undefined, q.regionId ? eq(memberships.regionId, q.regionId) : undefined))
       .orderBy(sql`case ${eventInvites.contributionStatus} when 'submitted' then 0 else 1 end`, asc(eventInvites.createdAt));
     const [totals] = await this.db
       .select({
@@ -150,7 +165,7 @@ export class OnusthanService {
         unpaid: sql<number>`count(*) filter (where ${eventInvites.contributionAmount} > 0 and ${eventInvites.contributionStatus} in ('none', 'rejected'))::int`,
       })
       .from(eventInvites)
-      .where(eq(eventInvites.eventId, eventId));
+      .where(and(eq(eventInvites.eventId, eventId), memberOf(eventInvites.userId, q.regionId)));
     return { currency: e.currency, totals, invites: rows };
   }
 
@@ -303,7 +318,7 @@ export class OnusthanService {
           ne(eventInvites.status, 'declined'),
           eq(communityEvents.status, 'published'),
           isNull(communityEvents.cancelledAt),
-          or(gte(communityEvents.endsAt, sql`now()`), eq(communityEvents.recurrence, 'weekly')),
+          or(gte(communityEvents.endsAt, sql`now()`), ne(communityEvents.recurrence, 'none')),
         ),
       )
       .orderBy(asc(communityEvents.startsAt))

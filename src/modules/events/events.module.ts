@@ -10,6 +10,7 @@ import { createAdminCrudController, uuidParam } from '../../common/content/admin
 import { ReqLocale } from '../../common/http/locale.decorator.js';
 import { localizedText, optionalLocalizedText, type Locale } from '../../common/localized.js';
 import { rejectOutOfScope } from '../../common/scope/out-of-scope.js';
+import { divisionOf } from '../../common/scope/division.js';
 import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
@@ -47,7 +48,7 @@ const eventBase = z.object({
   capacity: z.number().int().positive().max(1_000_000).nullable().optional(),
   /** Poster / cover image. */
   coverKey: z.string().max(300).nullable().optional(),
-  /** weekly: the same time every week (a regular sadhay), until recurrenceUntil if given. */
+  /** weekly or monthly (same day of the month): a regular sadhay, until recurrenceUntil if given. */
   recurrence: z.enum(RECURRENCE).default('none'),
   recurrenceUntil: isoDate.nullable().optional(),
   /** The programme, step by step. */
@@ -57,6 +58,8 @@ const eventBase = z.object({
   /** Contribution (chada) asked of each invitee, in paisa; null = none. */
   contributionAmount: z.number().int().min(0).max(100_000_000).nullable().optional(),
   currency: z.enum(['BDT', 'INR', 'USD', 'EUR', 'GBP']).default('BDT'),
+  /** What the programme is planned to cost, in paisa. */
+  budgetAmount: z.number().int().min(0).max(100_000_000_000).nullable().optional(),
   contributionNote: optionalLocalizedText.nullable().optional(),
   ...contentMeta,
 });
@@ -84,6 +87,7 @@ const EventsAdmin = createAdminCrudController({
   labelField: 'title',
   searchColumns: () => [communityEvents.slug, communityEvents.title, communityEvents.venue],
   orderColumn: () => communityEvents.startsAt,
+  division: () => communityEvents.regionId,
 });
 
 const listQuery = z.object({
@@ -215,42 +219,54 @@ export class EventsAdminController {
     private readonly onusthan: OnusthanService,
   ) {}
 
+  /** A division's staff act on their own members only, on an event they can see. */
+  private async member(user: AuthUser, eventId: string, userId: string) {
+    await this.events.assertDivision(user, eventId, true);
+    await this.onusthan.assertMemberOf(userId, divisionOf(user));
+  }
+
   /** Invite people; each gets a push (with the contribution asked, if any). */
   @Post(':id/invites')
   @AdminAccess('events', 'write')
   @HttpCode(200)
-  invite(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: inviteSchema }) b: InviteInput) {
-    return this.onusthan.invite(user.id, id, b);
+  async invite(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: inviteSchema }) b: InviteInput) {
+    await this.events.assertDivision(user, id);
+    return this.onusthan.invite(user.id, id, { ...b, onlyRegionId: divisionOf(user) });
   }
 
   /** Invitees with their answer and contribution, plus totals (expected, confirmed, awaiting review). */
   @Get(':id/invites')
   @AdminAccess('events', 'read')
-  invites(
+  async invites(
+    @CurrentUser() user: AuthUser,
     @Param('id', { schema: uuidParam }) id: string,
     @Query({ schema: z.object({ contribution: z.enum(CONTRIBUTION_STATUS).optional(), status: z.enum(INVITE_STATUS).optional() }) }) q: { contribution?: ContributionStatus; status?: InviteStatus },
   ) {
-    return this.onusthan.invites(id, q);
+    await this.events.assertDivision(user, id, true);
+    return this.onusthan.invites(id, { ...q, regionId: divisionOf(user) });
   }
 
   @Delete(':id/invites/:userId')
   @AdminAccess('events', 'write')
   @HttpCode(200)
-  uninvite(@Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string) {
+  async uninvite(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string) {
+    await this.member(user, id, userId);
     return this.onusthan.uninvite(id, userId);
   }
 
   @Post(':id/invites/:userId/confirm')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  confirm(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }) {
+  async confirm(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }) {
+    await this.member(user, id, userId);
     return this.onusthan.confirm(user.id, id, userId, b.note);
   }
 
   @Post(':id/invites/:userId/reject')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  rejectContribution(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: reason }) b: { reason: string }) {
+  async rejectContribution(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: reason }) b: { reason: string }) {
+    await this.member(user, id, userId);
     return this.onusthan.reject(user.id, id, userId, b.reason);
   }
 
@@ -258,38 +274,43 @@ export class EventsAdminController {
   @Post(':id/invites/:userId/record')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  record(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: contributionSchema }) b: ContributionInput) {
+  async record(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: contributionSchema }) b: ContributionInput) {
+    await this.member(user, id, userId);
     return this.onusthan.record(user.id, id, userId, b);
   }
 
   @Post(':id/invites/:userId/waive')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  waive(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: reason }) b: { reason: string }) {
+  async waive(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('userId', { schema: uuidParam }) userId: string, @Body({ schema: reason }) b: { reason: string }) {
+    await this.member(user, id, userId);
     return this.onusthan.waive(user.id, id, userId, b.reason);
   }
 
   /** Post news on the event; invitees and RSVPs get a push unless notify is false. */
   @Post(':id/updates')
   @AdminAccess('events', 'write')
-  postUpdate(
+  async postUpdate(
     @CurrentUser() user: AuthUser,
     @Param('id', { schema: uuidParam }) id: string,
     @Body({ schema: z.object({ body: localizedText, imageKey: z.string().max(300).nullable().optional(), notify: z.boolean().default(true) }) }) b: { body: Record<string, string>; imageKey?: string | null; notify?: boolean },
   ) {
+    await this.events.assertDivision(user, id);
     return this.onusthan.postUpdate(user.id, id, b);
   }
 
   @Get(':id/updates')
   @AdminAccess('events', 'read')
-  updates(@Param('id', { schema: uuidParam }) id: string) {
+  async updates(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.events.assertDivision(user, id, true);
     return this.events.updates(id);
   }
 
   @Delete(':id/updates/:updateId')
   @AdminAccess('events', 'write')
   @HttpCode(204)
-  deleteUpdate(@Param('id', { schema: uuidParam }) id: string, @Param('updateId', { schema: uuidParam }) updateId: string) {
+  async deleteUpdate(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Param('updateId', { schema: uuidParam }) updateId: string) {
+    await this.events.assertDivision(user, id);
     return this.onusthan.deleteUpdate(id, updateId);
   }
 
@@ -297,18 +318,20 @@ export class EventsAdminController {
   @Post(':id/cancel')
   @AdminAccess('events', 'publish')
   @HttpCode(200)
-  cancel(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ reason: z.string().trim().min(2).max(500) }) }) b: { reason: string }) {
+  async cancel(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ reason: z.string().trim().min(2).max(500) }) }) b: { reason: string }) {
+    await this.events.assertDivision(user, id);
     return this.events.cancel(id, b.reason);
   }
 
   @Get(':id/attendees')
   @AdminAccess('events', 'read')
-  attendees(@Param('id', { schema: uuidParam }) id: string) {
-    return this.events.attendees(id);
+  async attendees(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    await this.events.assertDivision(user, id, true);
+    return this.events.attendees(id, divisionOf(user));
   }
 }
 
-@Module({ controllers: [EventsPublicController, EventsUserController, EventsAdminController, EventsAdmin], providers: [EventsService, OnusthanService] })
+@Module({ controllers: [EventsPublicController, EventsUserController, EventsAdminController, EventsAdmin], providers: [EventsService, OnusthanService], exports: [EventsService] })
 export class EventsModule implements OnModuleInit {
   constructor(
     private readonly events: EventsService,

@@ -238,7 +238,9 @@ export class TenantsService {
           return `"${c.column_name}"`;
         };
         const select = cols.map(value).join(', ');
-        const res = await client.query(`INSERT INTO "${t.schemaName}"."${tbl}" (${list}) SELECT ${select} FROM public."${tbl}"`);
+        // Pandits linked to an account are people of the main app (e.g. its members serving as purohit), not content.
+        const only = tbl === 'pandits' ? ' WHERE user_id IS NULL' : '';
+        const res = await client.query(`INSERT INTO "${t.schemaName}"."${tbl}" (${list}) SELECT ${select} FROM public."${tbl}"${only}`);
         copied[tbl] = res.rowCount ?? 0;
       }
       await client.query('COMMIT');

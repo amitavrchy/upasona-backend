@@ -50,6 +50,12 @@ export const users = table(
     locale: localeEnum().notNull().default('bn'),
     timezone: text().notNull().default('Asia/Dhaka'),
     regionId: uuid().references(() => regions.id, { onDelete: 'set null' }),
+    /**
+     * Staff limited to one division: they see and change only that division's members, money and
+     * events. Null = central (everything their role allows). `restrict`, because clearing it when a
+     * division is deleted would silently turn its staff into central staff.
+     */
+    scopeRegionId: uuid().references(() => regions.id, { onDelete: 'restrict' }),
     tradition: tradition(),
     fontScale: doublePrecision().notNull().default(1),
     theme: text().notNull().default('system'),
@@ -149,6 +155,8 @@ export const ADMIN_MODULES = [
   'pandits',
   'donations',
   'membership',
+  /** The organisation's own accounts: income, expenses, programme and charity budgets. */
+  'funds',
   /** Checking transaction IDs people sent in (donations, membership dues) against the statement. */
   'payments',
   'messaging',

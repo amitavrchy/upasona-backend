@@ -22,6 +22,8 @@ import { UpasonaModule } from './modules/upasona/upasona.module.js';
 import { VideosModule } from './modules/videos/videos.module.js';
 import { MessagingModule } from './modules/messaging/messaging.module.js';
 import { PremiumModule } from './modules/premium/premium.module.js';
+import { FundsModule } from './modules/funds/funds.module.js';
+import { SongothonModule } from './modules/songothon/songothon.module.js';
 import { ConductModule } from './modules/conduct/conduct.module.js';
 
 /** Product feature modules (each owns its schema, admin CRUD, public API, sync and privacy hooks). */
@@ -48,6 +50,8 @@ export const FEATURE_MODULES = [
   PremiumModule,
   MessagingModule,
   EventsModule,
+  SongothonModule,
+  FundsModule,
   ForumModule,
   VideosModule,
   AnalyticsModule,

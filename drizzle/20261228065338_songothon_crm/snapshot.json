@@ -1,0 +1,3216 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "45b811bc-fe2e-4b44-a0a5-28017ecaa5b8",
+  "prevIds": [
+    "0469202d-f263-41cb-9e0f-62ea83d91a25"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_attendance"
+      ],
+      "writes": [
+        "s|tbl|public.event_attendance",
+        "n|tbl|public.event_attendance",
+        "e|tbl|public.event_attendance",
+        "n|rel|public.event_attendance",
+        "n|type|public.event_attendance",
+        "n|rel|public.event_attendance_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.event_sessions",
+        "n|tbl|public.event_sessions",
+        "e|tbl|public.event_sessions",
+        "n|rel|public.event_sessions",
+        "n|type|public.event_sessions",
+        "n|rel|public.event_sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "committee_members"
+      ],
+      "writes": [
+        "s|tbl|public.committee_members",
+        "n|tbl|public.committee_members",
+        "e|tbl|public.committee_members",
+        "n|rel|public.committee_members",
+        "n|type|public.committee_members",
+        "n|rel|public.committee_members_pkey",
+        "n|rel|public.committee_members_committee_id_membership_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "committees"
+      ],
+      "writes": [
+        "s|tbl|public.committees",
+        "n|tbl|public.committees",
+        "e|tbl|public.committees",
+        "n|rel|public.committees",
+        "n|type|public.committees",
+        "n|rel|public.committees_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_remarks"
+      ],
+      "writes": [
+        "s|tbl|public.member_remarks",
+        "n|tbl|public.member_remarks",
+        "e|tbl|public.member_remarks",
+        "n|rel|public.member_remarks",
+        "n|type|public.member_remarks",
+        "n|rel|public.member_remarks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_tag_links"
+      ],
+      "writes": [
+        "s|tbl|public.member_tag_links",
+        "n|tbl|public.member_tag_links",
+        "e|tbl|public.member_tag_links",
+        "n|rel|public.member_tag_links",
+        "n|type|public.member_tag_links",
+        "n|rel|public.member_tag_links_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_tags"
+      ],
+      "writes": [
+        "s|tbl|public.member_tags",
+        "n|tbl|public.member_tags",
+        "e|tbl|public.member_tags",
+        "n|rel|public.member_tags",
+        "n|type|public.member_tags",
+        "n|rel|public.member_tags_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "fund_entries"
+      ],
+      "writes": [
+        "s|tbl|public.fund_entries",
+        "n|tbl|public.fund_entries",
+        "e|tbl|public.fund_entries",
+        "n|rel|public.fund_entries",
+        "n|type|public.fund_entries",
+        "n|rel|public.fund_entries_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "scope_region_id"
+      ],
+      "writes": [
+        "s|col|public.users.scope_region_id",
+        "n|col|public.users.scope_region_id",
+        "e|col|public.users.scope_region_id"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donation_campaigns",
+        "region_id"
+      ],
+      "writes": [
+        "s|col|public.donation_campaigns.region_id",
+        "n|col|public.donation_campaigns.region_id",
+        "e|col|public.donation_campaigns.region_id"
+      ],
+      "reads": [
+        "n|tbl|public.donation_campaigns",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donation_campaigns",
+        "event_id"
+      ],
+      "writes": [
+        "s|col|public.donation_campaigns.event_id",
+        "n|col|public.donation_campaigns.event_id",
+        "e|col|public.donation_campaigns.event_id"
+      ],
+      "reads": [
+        "n|tbl|public.donation_campaigns",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "region_id"
+      ],
+      "writes": [
+        "s|col|public.donations.region_id",
+        "n|col|public.donations.region_id",
+        "e|col|public.donations.region_id"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "donations",
+        "recorded_by"
+      ],
+      "writes": [
+        "s|col|public.donations.recorded_by",
+        "n|col|public.donations.recorded_by",
+        "e|col|public.donations.recorded_by"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "community_events",
+        "budget_amount"
+      ],
+      "writes": [
+        "s|col|public.community_events.budget_amount",
+        "n|col|public.community_events.budget_amount",
+        "e|col|public.community_events.budget_amount"
+      ],
+      "reads": [
+        "n|tbl|public.community_events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "memberships",
+        "region_id"
+      ],
+      "writes": [
+        "s|col|public.memberships.region_id",
+        "n|col|public.memberships.region_id",
+        "e|col|public.memberships.region_id"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "donations",
+        "donations_region_id_paid_at_index"
+      ],
+      "writes": [
+        "s|idx|public.donations_region_id_paid_at_index",
+        "n|idx|public.donations_region_id_paid_at_index",
+        "e|idx|public.donations_region_id_paid_at_index",
+        "n|rel|public.donations_region_id_paid_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|col|public.donations.region_id",
+        "n|col|public.donations.paid_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event_attendance",
+        "event_attendance_user_id_date_index"
+      ],
+      "writes": [
+        "s|idx|public.event_attendance_user_id_date_index",
+        "n|idx|public.event_attendance_user_id_date_index",
+        "e|idx|public.event_attendance_user_id_date_index",
+        "n|rel|public.event_attendance_user_id_date_index"
+      ],
+      "reads": [
+        "n|tbl|public.event_attendance",
+        "n|sch|public",
+        "n|col|public.event_attendance.user_id",
+        "n|col|public.event_attendance.date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "event_sessions",
+        "event_sessions_date_index"
+      ],
+      "writes": [
+        "s|idx|public.event_sessions_date_index",
+        "n|idx|public.event_sessions_date_index",
+        "e|idx|public.event_sessions_date_index",
+        "n|rel|public.event_sessions_date_index"
+      ],
+      "reads": [
+        "n|tbl|public.event_sessions",
+        "n|sch|public",
+        "n|col|public.event_sessions.date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "committee_members",
+        "committee_members_membership_id_index"
+      ],
+      "writes": [
+        "s|idx|public.committee_members_membership_id_index",
+        "n|idx|public.committee_members_membership_id_index",
+        "e|idx|public.committee_members_membership_id_index",
+        "n|rel|public.committee_members_membership_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.committee_members",
+        "n|sch|public",
+        "n|col|public.committee_members.membership_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "committees",
+        "committees_region_id_starts_on_index"
+      ],
+      "writes": [
+        "s|idx|public.committees_region_id_starts_on_index",
+        "n|idx|public.committees_region_id_starts_on_index",
+        "e|idx|public.committees_region_id_starts_on_index",
+        "n|rel|public.committees_region_id_starts_on_index"
+      ],
+      "reads": [
+        "n|tbl|public.committees",
+        "n|sch|public",
+        "n|col|public.committees.region_id",
+        "n|col|public.committees.starts_on"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "committees",
+        "committees_one_active"
+      ],
+      "writes": [
+        "s|idx|public.committees_one_active",
+        "n|idx|public.committees_one_active",
+        "e|idx|public.committees_one_active",
+        "n|rel|public.committees_one_active"
+      ],
+      "reads": [
+        "n|tbl|public.committees",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_remarks",
+        "member_remarks_membership_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.member_remarks_membership_id_created_at_index",
+        "n|idx|public.member_remarks_membership_id_created_at_index",
+        "e|idx|public.member_remarks_membership_id_created_at_index",
+        "n|rel|public.member_remarks_membership_id_created_at_index"
+      ],
+      "reads": [
+        "n|tbl|public.member_remarks",
+        "n|sch|public",
+        "n|col|public.member_remarks.membership_id",
+        "n|col|public.member_remarks.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_tag_links",
+        "member_tag_links_tag_id_index"
+      ],
+      "writes": [
+        "s|idx|public.member_tag_links_tag_id_index",
+        "n|idx|public.member_tag_links_tag_id_index",
+        "e|idx|public.member_tag_links_tag_id_index",
+        "n|rel|public.member_tag_links_tag_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.member_tag_links",
+        "n|sch|public",
+        "n|col|public.member_tag_links.tag_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "member_tags",
+        "member_tags_name_unique"
+      ],
+      "writes": [
+        "s|idx|public.member_tags_name_unique",
+        "n|idx|public.member_tags_name_unique",
+        "e|idx|public.member_tags_name_unique",
+        "n|rel|public.member_tags_name_unique"
+      ],
+      "reads": [
+        "n|tbl|public.member_tags",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "memberships",
+        "memberships_region_id_status_index"
+      ],
+      "writes": [
+        "s|idx|public.memberships_region_id_status_index",
+        "n|idx|public.memberships_region_id_status_index",
+        "e|idx|public.memberships_region_id_status_index",
+        "n|rel|public.memberships_region_id_status_index"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.memberships.region_id",
+        "n|col|public.memberships.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "fund_entries",
+        "fund_entries_occurred_on_index"
+      ],
+      "writes": [
+        "s|idx|public.fund_entries_occurred_on_index",
+        "n|idx|public.fund_entries_occurred_on_index",
+        "e|idx|public.fund_entries_occurred_on_index",
+        "n|rel|public.fund_entries_occurred_on_index"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|col|public.fund_entries.occurred_on"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "fund_entries",
+        "fund_entries_region_id_occurred_on_index"
+      ],
+      "writes": [
+        "s|idx|public.fund_entries_region_id_occurred_on_index",
+        "n|idx|public.fund_entries_region_id_occurred_on_index",
+        "e|idx|public.fund_entries_region_id_occurred_on_index",
+        "n|rel|public.fund_entries_region_id_occurred_on_index"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|col|public.fund_entries.region_id",
+        "n|col|public.fund_entries.occurred_on"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "fund_entries",
+        "fund_entries_event_id_index"
+      ],
+      "writes": [
+        "s|idx|public.fund_entries_event_id_index",
+        "n|idx|public.fund_entries_event_id_index",
+        "e|idx|public.fund_entries_event_id_index",
+        "n|rel|public.fund_entries_event_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|col|public.fund_entries.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "fund_entries",
+        "fund_entries_campaign_id_index"
+      ],
+      "writes": [
+        "s|idx|public.fund_entries_campaign_id_index",
+        "n|idx|public.fund_entries_campaign_id_index",
+        "e|idx|public.fund_entries_campaign_id_index",
+        "n|rel|public.fund_entries_campaign_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|col|public.fund_entries.campaign_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|fk|public.users.users_scope_region_id_regions_id_fkey",
+        "n|fk|public.users.users_scope_region_id_regions_id_fkey",
+        "e|fk|public.users.users_scope_region_id_regions_id_fkey",
+        "n|con|public.users.users_scope_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.users.scope_region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "donation_campaigns"
+      ],
+      "writes": [
+        "s|fk|public.donation_campaigns.donation_campaigns_region_id_regions_id_fkey",
+        "n|fk|public.donation_campaigns.donation_campaigns_region_id_regions_id_fkey",
+        "e|fk|public.donation_campaigns.donation_campaigns_region_id_regions_id_fkey",
+        "n|con|public.donation_campaigns.donation_campaigns_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.donation_campaigns",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.donation_campaigns.region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "donation_campaigns"
+      ],
+      "writes": [
+        "s|fk|public.donation_campaigns.donation_campaigns_event_id_community_events_id_fkey",
+        "n|fk|public.donation_campaigns.donation_campaigns_event_id_community_events_id_fkey",
+        "e|fk|public.donation_campaigns.donation_campaigns_event_id_community_events_id_fkey",
+        "n|con|public.donation_campaigns.donation_campaigns_event_id_community_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.donation_campaigns",
+        "n|sch|public",
+        "n|tbl|public.community_events",
+        "n|sch|public",
+        "n|col|public.donation_campaigns.event_id",
+        "n|col|public.community_events.id",
+        "e|uniqueness|public.community_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "donations"
+      ],
+      "writes": [
+        "s|fk|public.donations.donations_region_id_regions_id_fkey",
+        "n|fk|public.donations.donations_region_id_regions_id_fkey",
+        "e|fk|public.donations.donations_region_id_regions_id_fkey",
+        "n|con|public.donations.donations_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.donations.region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "donations"
+      ],
+      "writes": [
+        "s|fk|public.donations.donations_recorded_by_users_id_fkey",
+        "n|fk|public.donations.donations_recorded_by_users_id_fkey",
+        "e|fk|public.donations.donations_recorded_by_users_id_fkey",
+        "n|con|public.donations.donations_recorded_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.donations",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.donations.recorded_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_attendance"
+      ],
+      "writes": [
+        "s|fk|public.event_attendance.event_attendance_user_id_users_id_fkey",
+        "n|fk|public.event_attendance.event_attendance_user_id_users_id_fkey",
+        "e|fk|public.event_attendance.event_attendance_user_id_users_id_fkey",
+        "n|con|public.event_attendance.event_attendance_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_attendance",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.event_attendance.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_attendance"
+      ],
+      "writes": [
+        "s|fk|public.event_attendance.event_attendance_marked_by_users_id_fkey",
+        "n|fk|public.event_attendance.event_attendance_marked_by_users_id_fkey",
+        "e|fk|public.event_attendance.event_attendance_marked_by_users_id_fkey",
+        "n|con|public.event_attendance.event_attendance_marked_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_attendance",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.event_attendance.marked_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_attendance"
+      ],
+      "writes": [
+        "s|fk|public.event_attendance.event_attendance_b0iHGpZw5NZb_fkey",
+        "n|fk|public.event_attendance.event_attendance_b0iHGpZw5NZb_fkey",
+        "e|fk|public.event_attendance.event_attendance_b0iHGpZw5NZb_fkey",
+        "n|con|public.event_attendance.event_attendance_b0iHGpZw5NZb_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_attendance",
+        "n|sch|public",
+        "n|tbl|public.event_sessions",
+        "n|sch|public",
+        "n|col|public.event_attendance.event_id",
+        "n|col|public.event_attendance.date",
+        "n|col|public.event_sessions.event_id",
+        "n|col|public.event_sessions.date",
+        "e|uniqueness|public.event_sessions.date.event_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_sessions"
+      ],
+      "writes": [
+        "s|fk|public.event_sessions.event_sessions_event_id_community_events_id_fkey",
+        "n|fk|public.event_sessions.event_sessions_event_id_community_events_id_fkey",
+        "e|fk|public.event_sessions.event_sessions_event_id_community_events_id_fkey",
+        "n|con|public.event_sessions.event_sessions_event_id_community_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_sessions",
+        "n|sch|public",
+        "n|tbl|public.community_events",
+        "n|sch|public",
+        "n|col|public.event_sessions.event_id",
+        "n|col|public.community_events.id",
+        "e|uniqueness|public.community_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "event_sessions"
+      ],
+      "writes": [
+        "s|fk|public.event_sessions.event_sessions_taken_by_users_id_fkey",
+        "n|fk|public.event_sessions.event_sessions_taken_by_users_id_fkey",
+        "e|fk|public.event_sessions.event_sessions_taken_by_users_id_fkey",
+        "n|con|public.event_sessions.event_sessions_taken_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.event_sessions",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.event_sessions.taken_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "committee_members"
+      ],
+      "writes": [
+        "s|fk|public.committee_members.committee_members_committee_id_committees_id_fkey",
+        "n|fk|public.committee_members.committee_members_committee_id_committees_id_fkey",
+        "e|fk|public.committee_members.committee_members_committee_id_committees_id_fkey",
+        "n|con|public.committee_members.committee_members_committee_id_committees_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.committee_members",
+        "n|sch|public",
+        "n|tbl|public.committees",
+        "n|sch|public",
+        "n|col|public.committee_members.committee_id",
+        "n|col|public.committees.id",
+        "e|uniqueness|public.committees.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "committee_members"
+      ],
+      "writes": [
+        "s|fk|public.committee_members.committee_members_membership_id_memberships_id_fkey",
+        "n|fk|public.committee_members.committee_members_membership_id_memberships_id_fkey",
+        "e|fk|public.committee_members.committee_members_membership_id_memberships_id_fkey",
+        "n|con|public.committee_members.committee_members_membership_id_memberships_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.committee_members",
+        "n|sch|public",
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.committee_members.membership_id",
+        "n|col|public.memberships.id",
+        "e|uniqueness|public.memberships.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "committee_members"
+      ],
+      "writes": [
+        "s|fk|public.committee_members.committee_members_role_id_member_roles_id_fkey",
+        "n|fk|public.committee_members.committee_members_role_id_member_roles_id_fkey",
+        "e|fk|public.committee_members.committee_members_role_id_member_roles_id_fkey",
+        "n|con|public.committee_members.committee_members_role_id_member_roles_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.committee_members",
+        "n|sch|public",
+        "n|tbl|public.member_roles",
+        "n|sch|public",
+        "n|col|public.committee_members.role_id",
+        "n|col|public.member_roles.id",
+        "e|uniqueness|public.member_roles.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "committees"
+      ],
+      "writes": [
+        "s|fk|public.committees.committees_region_id_regions_id_fkey",
+        "n|fk|public.committees.committees_region_id_regions_id_fkey",
+        "e|fk|public.committees.committees_region_id_regions_id_fkey",
+        "n|con|public.committees.committees_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.committees",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.committees.region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_remarks"
+      ],
+      "writes": [
+        "s|fk|public.member_remarks.member_remarks_membership_id_memberships_id_fkey",
+        "n|fk|public.member_remarks.member_remarks_membership_id_memberships_id_fkey",
+        "e|fk|public.member_remarks.member_remarks_membership_id_memberships_id_fkey",
+        "n|con|public.member_remarks.member_remarks_membership_id_memberships_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_remarks",
+        "n|sch|public",
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.member_remarks.membership_id",
+        "n|col|public.memberships.id",
+        "e|uniqueness|public.memberships.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_remarks"
+      ],
+      "writes": [
+        "s|fk|public.member_remarks.member_remarks_created_by_users_id_fkey",
+        "n|fk|public.member_remarks.member_remarks_created_by_users_id_fkey",
+        "e|fk|public.member_remarks.member_remarks_created_by_users_id_fkey",
+        "n|con|public.member_remarks.member_remarks_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_remarks",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.member_remarks.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_tag_links"
+      ],
+      "writes": [
+        "s|fk|public.member_tag_links.member_tag_links_membership_id_memberships_id_fkey",
+        "n|fk|public.member_tag_links.member_tag_links_membership_id_memberships_id_fkey",
+        "e|fk|public.member_tag_links.member_tag_links_membership_id_memberships_id_fkey",
+        "n|con|public.member_tag_links.member_tag_links_membership_id_memberships_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_tag_links",
+        "n|sch|public",
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.member_tag_links.membership_id",
+        "n|col|public.memberships.id",
+        "e|uniqueness|public.memberships.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "member_tag_links"
+      ],
+      "writes": [
+        "s|fk|public.member_tag_links.member_tag_links_tag_id_member_tags_id_fkey",
+        "n|fk|public.member_tag_links.member_tag_links_tag_id_member_tags_id_fkey",
+        "e|fk|public.member_tag_links.member_tag_links_tag_id_member_tags_id_fkey",
+        "n|con|public.member_tag_links.member_tag_links_tag_id_member_tags_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.member_tag_links",
+        "n|sch|public",
+        "n|tbl|public.member_tags",
+        "n|sch|public",
+        "n|col|public.member_tag_links.tag_id",
+        "n|col|public.member_tags.id",
+        "e|uniqueness|public.member_tags.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|fk|public.memberships.memberships_region_id_regions_id_fkey",
+        "n|fk|public.memberships.memberships_region_id_regions_id_fkey",
+        "e|fk|public.memberships.memberships_region_id_regions_id_fkey",
+        "n|con|public.memberships.memberships_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.memberships.region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "fund_entries"
+      ],
+      "writes": [
+        "s|fk|public.fund_entries.fund_entries_region_id_regions_id_fkey",
+        "n|fk|public.fund_entries.fund_entries_region_id_regions_id_fkey",
+        "e|fk|public.fund_entries.fund_entries_region_id_regions_id_fkey",
+        "n|con|public.fund_entries.fund_entries_region_id_regions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|tbl|public.regions",
+        "n|sch|public",
+        "n|col|public.fund_entries.region_id",
+        "n|col|public.regions.id",
+        "e|uniqueness|public.regions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "fund_entries"
+      ],
+      "writes": [
+        "s|fk|public.fund_entries.fund_entries_event_id_community_events_id_fkey",
+        "n|fk|public.fund_entries.fund_entries_event_id_community_events_id_fkey",
+        "e|fk|public.fund_entries.fund_entries_event_id_community_events_id_fkey",
+        "n|con|public.fund_entries.fund_entries_event_id_community_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|tbl|public.community_events",
+        "n|sch|public",
+        "n|col|public.fund_entries.event_id",
+        "n|col|public.community_events.id",
+        "e|uniqueness|public.community_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "fund_entries"
+      ],
+      "writes": [
+        "s|fk|public.fund_entries.fund_entries_campaign_id_donation_campaigns_id_fkey",
+        "n|fk|public.fund_entries.fund_entries_campaign_id_donation_campaigns_id_fkey",
+        "e|fk|public.fund_entries.fund_entries_campaign_id_donation_campaigns_id_fkey",
+        "n|con|public.fund_entries.fund_entries_campaign_id_donation_campaigns_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|tbl|public.donation_campaigns",
+        "n|sch|public",
+        "n|col|public.fund_entries.campaign_id",
+        "n|col|public.donation_campaigns.id",
+        "e|uniqueness|public.donation_campaigns.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "fund_entries"
+      ],
+      "writes": [
+        "s|fk|public.fund_entries.fund_entries_created_by_users_id_fkey",
+        "n|fk|public.fund_entries.fund_entries_created_by_users_id_fkey",
+        "e|fk|public.fund_entries.fund_entries_created_by_users_id_fkey",
+        "n|con|public.fund_entries.fund_entries_created_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.fund_entries",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.fund_entries.created_by",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "event_attendance",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "event_sessions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "committee_members",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "committees",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "member_remarks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "member_tag_links",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "member_tags",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "fund_entries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "scope_region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donation_campaigns",
+        "name": "region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donation_campaigns",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "recorded_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "community_events",
+        "name": "budget_amount",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "marked_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "guests",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "taken_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "membership_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "role_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "full_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "role_name",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "sort_order",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "name",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "starts_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "ends_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "previous_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "membership_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "membership_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "tag_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "color",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'slate'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "category",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "region_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "amount",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "currency",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'BDT'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "occurred_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "party",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "method",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "reference",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "event_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "campaign_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "created_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "donations_region_id_paid_at_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "region_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "paid_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_attendance_user_id_date_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "event_sessions_date_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_membership_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "membership_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "committees_region_id_starts_on_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "region_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starts_on",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "committees_one_active",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "coalesce(\"region_id\"::text, 'central')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" = 'active'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "member_remarks_membership_id_created_at_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "membership_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "member_tag_links_tag_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "tag_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "member_tags_name_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "memberships_region_id_status_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "region_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_occurred_on_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "occurred_on",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_region_id_occurred_on_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "region_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "occurred_on",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_event_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_campaign_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "campaign_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "users_scope_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "scope_region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donation_campaigns",
+        "name": "donation_campaigns_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donation_campaigns",
+        "name": "donation_campaigns_event_id_community_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "community_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "donations_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "donations",
+        "name": "donations_recorded_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recorded_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_attendance_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_attendance_marked_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "marked_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_attendance_b0iHGpZw5NZb_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id",
+          "date"
+        ],
+        "schemaTo": "public",
+        "tableTo": "event_sessions",
+        "columnsTo": [
+          "event_id",
+          "date"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "event_sessions_event_id_community_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "community_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "event_sessions_taken_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "taken_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_committee_id_committees_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "committee_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "committees",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_membership_id_memberships_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "membership_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "memberships",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_role_id_member_roles_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "role_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "member_roles",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "committees_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "member_remarks_membership_id_memberships_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "membership_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "memberships",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "member_remarks_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "member_tag_links_membership_id_memberships_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "membership_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "memberships",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "member_tag_links_tag_id_member_tags_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tag_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "member_tags",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "memberships_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_region_id_regions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "region_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "regions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_event_id_community_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "community_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_campaign_id_donation_campaigns_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "campaign_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "donation_campaigns",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_created_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "created_by"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_attendance",
+        "name": "event_attendance_pkey",
+        "columns": [
+          "event_id",
+          "date",
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_sessions",
+        "name": "event_sessions_pkey",
+        "columns": [
+          "event_id",
+          "date"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tag_links",
+        "name": "member_tag_links_pkey",
+        "columns": [
+          "membership_id",
+          "tag_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committees",
+        "name": "committees_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_remarks",
+        "name": "member_remarks_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member_tags",
+        "name": "member_tags_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fund_entries",
+        "name": "fund_entries_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "committee_members",
+        "name": "committee_members_committee_id_membership_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "committee_id",
+          "membership_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

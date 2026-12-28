@@ -9,6 +9,8 @@ import { publicCacheKey } from '../../common/content/content.registry.js';
 import { addDays, dateRange, daysBetween, localDate } from '../../common/time/dates.js';
 import { computeStreaks } from '../../common/time/streaks.js';
 import { newerThanStored } from '../sync/lww.js';
+import { panjikaDays } from '../panjika/panjika.schema.js';
+import { sunTimes } from '../panjika/panjika.astro.js';
 import { MediaService } from '../media/media.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -35,7 +37,18 @@ export interface ScheduleEntry {
   windowMinutes: number;
   sessionId: string | null;
   note: unknown;
+  /** What the time was worked out from; null for a time typed in the schedule. */
+  sun: SunInfo | null;
 }
+/** The sunrise or sunset a session is set by, and the minutes from it (negative = before). */
+export interface SunInfo {
+  event: 'sunrise' | 'sunset';
+  at: string;
+  offsetMinutes: number;
+}
+export type SunSlot = { time: string; startsAtEpoch: number; sun: SunInfo };
+/** Minutes a session stays open when the schedule has no entry for the day. */
+export const DEFAULT_WINDOW_MINUTES = 60;
 export type UserSettings = Omit<typeof upasonaUserSettings.$inferSelect, 'updatedAt'> & { updatedAt: Date | null };
 
 const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -46,6 +59,17 @@ const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(
  */
 /** `.mp3`, `.wav`…: the apps keep the downloaded tone under this name (iOS picks the codec by it). */
 const extension = (key: string) => /\.[a-z0-9]{2,5}$/i.exec(key)?.[0].toLowerCase() ?? '.mp3';
+
+/** A session's start from the sun: the whole minute of the sunrise or sunset, moved by the offset. */
+export function sunSlot(event: SunInfo['event'], at: Date, offsetMinutes: number, timezone: string): SunSlot {
+  const minute = Math.floor(at.getTime() / 60_000) * 60;
+  const startsAtEpoch = minute + offsetMinutes * 60;
+  return {
+    time: new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(startsAtEpoch * 1000)),
+    startsAtEpoch,
+    sun: { event, at: new Date(minute * 1000).toISOString(), offsetMinutes },
+  };
+}
 
 export function alarmAt(entry: { time: string; startsAt: string }, prefs: Pick<SlotPrefs, 'offsetMinutes' | 'window'>): Date {
   const base = toMinutes(entry.time);
@@ -117,8 +141,49 @@ export class UpasonaService {
     return def;
   }
 
-  /** Schedule rows with the start as a UTC instant (computed in the region's time zone). */
-  scheduleRows(regionId: string, from: string, to: string, timezone: string, slot?: UpasonaSlot) {
+  /**
+   * The session times worked out from each day's sunrise and sunset in the region, by
+   * `date|slot`; null when the organisation types the times itself. A sunrise corrected in the
+   * panjika counts here too, so the two never disagree.
+   */
+  async sunSlots(region: Region, from: string, to: string): Promise<Map<string, SunSlot> | null> {
+    const cfg = await this.settings.get('upasona.sunTimes');
+    if (!cfg.enabled) return null;
+    const verified = await this.db
+      .select({ date: panjikaDays.date, sunrise: panjikaDays.sunrise, sunset: panjikaDays.sunset })
+      .from(panjikaDays)
+      .where(and(eq(panjikaDays.regionId, region.id), eq(panjikaDays.source, 'verified'), gte(panjikaDays.date, from), lte(panjikaDays.date, to)));
+    const byDate = new Map(verified.map((v) => [v.date, v]));
+    const out = new Map<string, SunSlot>();
+    for (const date of dateRange(from, to)) {
+      const computed = sunTimes(date, region);
+      const sunrise = byDate.get(date)?.sunrise ?? computed.sunrise;
+      const sunset = byDate.get(date)?.sunset ?? computed.sunset;
+      if (sunrise) out.set(`${date}|morning`, sunSlot('sunrise', sunrise, cfg.morningOffsetMinutes, region.timezone));
+      if (sunset) out.set(`${date}|evening`, sunSlot('sunset', sunset, cfg.eveningOffsetMinutes, region.timezone));
+    }
+    return out;
+  }
+
+  /**
+   * The timetable with each start as a UTC instant. Times come from the sun when that is on
+   * (the schedule entry, if any, still gives the session, window and note), else as typed.
+   */
+  async scheduleRows(region: Region, from: string, to: string, slot?: UpasonaSlot) {
+    const [typed, sun] = await Promise.all([this.typedRows(region.id, from, to, region.timezone, slot), this.sunSlots(region, from, to)]);
+    if (!sun) return typed.map((r) => ({ ...r, sun: null as SunInfo | null }));
+    return dateRange(from, to).flatMap((date) =>
+      (slot ? [slot] : SLOTS).flatMap((s) => {
+        const row = typed.find((r) => r.date === date && r.slot === s);
+        const at = sun.get(`${date}|${s}`);
+        if (!at) return row ? [{ ...row, sun: null as SunInfo | null }] : [];
+        return [{ date, slot: s, windowMinutes: row?.windowMinutes ?? DEFAULT_WINDOW_MINUTES, sessionId: row?.sessionId ?? null, note: row?.note ?? null, ...at }];
+      }),
+    );
+  }
+
+  /** Schedule entries as typed by the staff. */
+  private typedRows(regionId: string, from: string, to: string, timezone: string, slot?: UpasonaSlot) {
     return this.db
       .select({
         date: upasonaSchedules.date,
@@ -181,8 +246,10 @@ export class UpasonaService {
     const from = opts.from ?? localDate(region.timezone);
     const days = opts.days ?? (await this.settings.get('upasona.scheduleSyncDays'));
     const to = addDays(from, days - 1);
-    return this.cache.wrap(publicCacheKey('upasona', 'schedule', region.id, from, days), 300, async () => {
-      const rows = await this.scheduleRows(region.id, from, to, region.timezone);
+    const sun = await this.settings.get('upasona.sunTimes');
+    const times = sun.enabled ? `sun_${sun.morningOffsetMinutes}_${sun.eveningOffsetMinutes}` : 'typed';
+    return this.cache.wrap(publicCacheKey('upasona', 'schedule', region.id, from, days, times), 300, async () => {
+      const rows = await this.scheduleRows(region, from, to);
       const defaults = await this.defaultSessions();
       const wanted = new Set<string>();
       for (const r of rows) {
@@ -200,6 +267,7 @@ export class UpasonaService {
           windowMinutes: r.windowMinutes,
           sessionId: sid && sessions[sid] ? sid : null,
           note: r.note,
+          sun: r.sun,
         };
         byDate.set(r.date, day);
       }
@@ -284,7 +352,7 @@ export class UpasonaService {
     if (input.date > addDays(localDate(r.timezone), 1)) throw new BadRequestException('Date is in the future');
     const status = input.status ?? 'completed';
     const completedAt = status === 'completed' ? (input.completedAt ?? new Date()) : null;
-    const [sched] = await this.scheduleRows(r.id, input.date, input.date, r.timezone, input.slot);
+    const [sched] = await this.scheduleRows(r, input.date, input.date, input.slot);
     const late = !!(completedAt && sched && completedAt.getTime() > (sched.startsAtEpoch + sched.windowMinutes * 60) * 1000);
     const values = {
       id: input.id ?? randomUUID(),
