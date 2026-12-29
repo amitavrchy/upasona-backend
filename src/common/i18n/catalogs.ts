@@ -105,7 +105,7 @@ export const catalogs: I18nCatalogs = {
     },
     export: { ready: 'আপনার ডেটা এক্সপোর্ট প্রস্তুত।' },
     chatbot: { notFound: 'অনুমোদিত উৎসগুলিতে এ বিষয়ে কিছু খুঁজে পাইনি।', blocked: 'দুঃখিত, এই বিষয়ে উত্তর দেওয়া সম্ভব নয়।', error: 'এখন উত্তর দেওয়া যাচ্ছে না, একটু পরে আবার চেষ্টা করুন।' },
-    errors: { tooManyOtp: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', invalidOtp: 'কোডটি সঠিক নয় বা মেয়াদ শেষ।' },
+    errors: { tooManyOtp: 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।', invalidOtp: 'কোডটি সঠিক নয় বা মেয়াদ শেষ।', smsUnavailable: 'এসএমএস দিয়ে লগইন এখন বন্ধ আছে। অনুগ্রহ করে ইমেইল দিয়ে সাইন ইন করুন।' },
   },
   en: {
     community: {
@@ -210,7 +210,7 @@ export const catalogs: I18nCatalogs = {
     },
     export: { ready: 'Your data export is ready.' },
     chatbot: { notFound: "I couldn't find this in the approved sources.", blocked: "Sorry, I can't answer on this topic.", error: "I can't answer right now; please try again shortly." },
-    errors: { tooManyOtp: 'Too many attempts. Please try again later.', invalidOtp: 'The code is incorrect or has expired.' },
+    errors: { tooManyOtp: 'Too many attempts. Please try again later.', invalidOtp: 'The code is incorrect or has expired.', smsUnavailable: 'SMS login is currently unavailable. Please sign in with email.' },
   },
   hi: {
     community: {
@@ -315,7 +315,7 @@ export const catalogs: I18nCatalogs = {
     },
     export: { ready: 'आपका डेटा एक्सपोर्ट तैयार है।' },
     chatbot: { notFound: 'स्वीकृत स्रोतों में यह जानकारी नहीं मिली।', blocked: 'क्षमा करें, इस विषय पर उत्तर नहीं दिया जा सकता।', error: 'अभी उत्तर नहीं दिया जा सकता, थोड़ी देर बाद पुनः प्रयास करें।' },
-    errors: { tooManyOtp: 'बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।', invalidOtp: 'कोड गलत है या समाप्त हो गया है।' },
+    errors: { tooManyOtp: 'बहुत अधिक प्रयास। कृपया बाद में पुनः प्रयास करें।', invalidOtp: 'कोड गलत है या समाप्त हो गया है।', smsUnavailable: 'SMS लॉगिन अभी उपलब्ध नहीं है। कृपया ईमेल से साइन इन करें।' },
   },
   sa: {
     panjika: { today: 'अद्य', tomorrow: 'श्वः', inDays: '{days} दिनानन्तरम्', reminderTitle: '{when}: {events}', reminderBody: 'पञ्चाङ्गे पश्यतु।' },

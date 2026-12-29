@@ -263,7 +263,8 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
     it('requires the safety acknowledgement before a strong session', async () => {
       const types = await ctx.http().get('/pranayam/types').expect(200);
       expect(types.body.disclaimer.bn).toBeTruthy();
-      const body = { typeId: kapalbhati, level: 'beginner', rounds: 3, durationSeconds: 600, note: 'felt light-headed' };
+      // Pin the day: by default a session's start is backdated by its duration, which crosses midnight just after 00:00.
+      const body = { typeId: kapalbhati, level: 'beginner', rounds: 3, durationSeconds: 600, date: today, note: 'felt light-headed' };
       const denied = await ctx.http().post('/pranayam/sessions').set(user.auth).send(body).expect(428);
       expect(denied.body.errorCode).toBe('acknowledgement_required');
       expect(denied.body.details.subjects).toEqual(['general', kapalbhati]);
@@ -277,10 +278,10 @@ describe('Upasona, Pranayam, Ashtanga (e2e)', () => {
 
     it('tracks the eight limbs, with Pranayama filled from pranayam sessions', async () => {
       await ctx.http().put(`/ashtanga/days/${today}`).set(user.auth).send({ yama: ['ahimsa', 'satya'], niyama: ['shaucha'], asanaMinutes: 20 }).expect(200);
-      const day = await ctx.http().post('/ashtanga/timers').set(user.auth).send({ limb: 'dhyana', seconds: 900 }).expect(200);
+      const day = await ctx.http().post('/ashtanga/timers').set(user.auth).send({ limb: 'dhyana', seconds: 900, date: today }).expect(200);
       expect(day.body).toMatchObject({ dhyanaSeconds: 900, pranayamaMinutes: 10, asanaMinutes: 20 });
 
-      const radar = await ctx.http().get('/ashtanga/radar?period=week').set(user.auth).expect(200);
+      const radar = await ctx.http().get(`/ashtanga/radar?period=week&date=${today}`).set(user.auth).expect(200);
       const by = Object.fromEntries(radar.body.scores.map((s: { limb: string; value: number }) => [s.limb, s.value]));
       expect(by).toMatchObject({ yama: 2, niyama: 1, asana: 20, pranayama: 10, dhyana: 15 });
 

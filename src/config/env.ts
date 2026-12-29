@@ -35,7 +35,8 @@ export const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 bytes'),
   JWT_ISSUER: z.string().default('upasona-api'),
   ACCESS_TOKEN_TTL: z.string().default('15m'),
-  REFRESH_TOKEN_TTL: z.string().default('30d'),
+  /** Sliding sign-in window: every refresh starts a fresh one, so people stay signed in until they log out. */
+  REFRESH_TOKEN_TTL: z.string().regex(/^\d+(\.\d+)?(ms|s|m|h|d|w)$/, 'REFRESH_TOKEN_TTL must look like 365d').default('365d'),
   /** base64-encoded 32-byte key that wraps per-user data keys (AES-256-GCM). */
   MASTER_KEY: z
     .string()
@@ -63,6 +64,8 @@ export const envSchema = z.object({
   MAIL_FROM: z.string().default(`${PRODUCT_NAME} <no-reply@dailyvediclife.site>`),
 
   SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
+  /** Production refuses SMS OTP with the console sender (it only logs codes) unless this is true. */
+  ALLOW_CONSOLE_SMS_IN_PROD: z.stringbool().default(false),
   SMS_HTTP_URL: z.string().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
   /** Alphanumeric sender IDs have at most 11 characters, and the gateway must approve them first. */

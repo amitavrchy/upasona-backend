@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { Mailer } from '@nestjs/mail';
@@ -30,7 +30,19 @@ export class OtpService {
     private readonly i18n: I18nService,
   ) {}
 
+  /** Production with the console sender would only log codes: refuse instead of pretending to send. */
+  smsAvailable(): boolean {
+    return (
+      this.config.get('NODE_ENV') !== 'production' ||
+      this.config.get('SMS_PROVIDER') !== 'console' ||
+      this.config.get('ALLOW_CONSOLE_SMS_IN_PROD') === true
+    );
+  }
+
   async request(channel: OtpChannel, destination: string, locale: Locale) {
+    if (channel === 'sms' && !this.smsAvailable()) {
+      throw new ServiceUnavailableException(this.i18n.translate('errors.smsUnavailable', { locale }));
+    }
     // At most 5 codes per destination per 15 minutes.
     const [{ recent }] = await this.db
       .select({ recent: sql<number>`count(*)::int` })

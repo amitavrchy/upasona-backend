@@ -19,6 +19,8 @@ export default defineConfig({
       JWT_SECRET: 'test-secret-test-secret-test-secret-test-secret',
       MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
       OTP_DEV_CODE: '000000',
+      // The default sign-in window, whatever a developer's .env says.
+      REFRESH_TOKEN_TTL: '365d',
       APPLE_CLIENT_IDS: 'com.softvence.upasona',
       // Chatbot: local hashed embeddings + scripted answerer, no crawl delay.
       VOYAGE_API_KEY: '',

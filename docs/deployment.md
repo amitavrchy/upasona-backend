@@ -40,9 +40,10 @@ Every variable is listed and validated in `src/config/env.ts`. The server refuse
 | `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS` | Exact origins of the admin and client apps |
 | `DATABASE_URL`, `REDIS_URL` | Use TLS (`?sslmode=require`, `rediss://`) |
 | `JWT_SECRET`, `MASTER_KEY` | Each from `openssl rand -base64 32`, kept in a secrets manager. `MASTER_KEY` wraps every user's data key: losing it makes journals unreadable, so back it up separately. |
+| `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL` | Access tokens last `15m` and are refreshed silently. `REFRESH_TOKEN_TTL` (default `365d`) is a sliding sign-in window: every refresh starts it again, so people stay signed in until they log out or stop opening the app for that long. |
 | `S3_*`, `CDN_BASE_URL`, `SIGNED_URL_TTL` | Storage |
 | `APP_NAME`, `ORG_NAME` | Optional. The names in emails, SMS, receipts and certificates; default `Daily Vedic Life` and `Bangladesh Agniveer` |
-| `SMTP_*`, `MAIL_FROM`, `SMS_*` | OTP delivery. Without `SMTP_HOST` (or with `SMS_PROVIDER=console`) codes are only logged, and nobody can sign in with them. `MAIL_FROM` is the sender name and address, e.g. `Daily Vedic Life <no-reply@dailyvediclife.site>`: verify the address with the SMTP provider and publish its SPF and DKIM records. The gateway must approve `SMS_SENDER_ID` (at most 11 characters) |
+| `SMTP_*`, `MAIL_FROM`, `SMS_*` | OTP delivery. Without `SMTP_HOST` codes are only logged, and nobody can sign in with them. With `SMS_PROVIDER=console`, production answers SMS OTP requests with 503 ("SMS login is currently unavailable") unless `ALLOW_CONSOLE_SMS_IN_PROD=true`. `MAIL_FROM` is the sender name and address, e.g. `Daily Vedic Life <no-reply@dailyvediclife.site>`: verify the address with the SMTP provider and publish its SPF and DKIM records. The gateway must approve `SMS_SENDER_ID` (at most 11 characters) |
 | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Every Android, iOS and web client ID, comma-separated |
 | `FIREBASE_SERVICE_ACCOUNT` | Service account JSON, raw or base64 |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Chatbot. `CHAT_MODEL` defaults to `claude-opus-5-5` |
