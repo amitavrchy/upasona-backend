@@ -1,6 +1,7 @@
 import { StandardSchemaValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDrizzleToken } from '@nestjs/drizzle';
+import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -13,6 +14,8 @@ import { PermissionsService } from '../src/modules/rbac/permissions.service.js';
 export interface TestContext {
   app: INestApplication<App>;
   db: Database;
+  /** Every email the app sent. */
+  mailbox: InMemoryMailTransport;
   http: () => ReturnType<typeof request>;
 }
 
@@ -21,7 +24,8 @@ export interface TestContext {
  * feature test the feature, not who may open it; the premium suite turns it on).
  */
 export async function createTestApp(opts: { premium?: boolean } = {}): Promise<TestContext> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const mailbox = new InMemoryMailTransport();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailTransport).useValue(mailbox).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ rawBody: true });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   await app.init();
@@ -31,7 +35,7 @@ export async function createTestApp(opts: { premium?: boolean } = {}): Promise<T
   await app.get(PermissionsService).seedDefaults();
   if (!opts.premium) await db.execute(sql`insert into app_settings (key, value) values ('premium.features', '[]'::jsonb)`);
   await app.get<Redis>(REDIS).del('settings:all');
-  return { app, db, http: () => request(app.getHttpServer()) };
+  return { app, db, mailbox, http: () => request(app.getHttpServer()) };
 }
 
 /** Empty every table except the migrations journal. */

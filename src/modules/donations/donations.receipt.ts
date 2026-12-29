@@ -26,6 +26,7 @@ export interface ReceiptData {
 /** A5 donation receipt (each line in the font for its script). */
 export function receiptPdf(r: ReceiptData): Promise<Buffer> {
   return simpleReceiptPdf({
+    issuer: r.issuer,
     title: `${r.issuer} donation receipt ${r.receiptNo}`,
     heading: 'Donation receipt',
     rows: [
@@ -44,6 +45,8 @@ export function receiptPdf(r: ReceiptData): Promise<Buffer> {
 }
 
 export interface SimpleReceipt {
+  /** The app (organisation) issuing it. */
+  issuer: string;
   /** PDF document title. */
   title: string;
   heading: string;
@@ -80,11 +83,12 @@ export async function simpleReceiptPdf(r: SimpleReceipt): Promise<Buffer> {
     page.drawText(value, { x: 150, y, size: 11, font: await font(value), color: ink, maxWidth: width - 190 });
     y -= 24;
   };
-  await line('Upasona', 22, saffron, 26);
+  await line(r.issuer, 22, saffron, 26);
   await line(r.heading, 15, ink, 34);
   for (const [label, value] of r.rows) if (value) await row(label, value);
   y -= 16;
   await line(r.thanks, 12, saffron);
-  page.drawText('Issued electronically by Upasona; no signature is required.', { x: 40, y: 40, size: 8, font: await font('x'), color: grey });
+  const footer = `Issued electronically by ${r.issuer}; no signature is required.`;
+  page.drawText(footer, { x: 40, y: 40, size: 8, font: await font(footer), color: grey });
   return Buffer.from(await pdf.save());
 }

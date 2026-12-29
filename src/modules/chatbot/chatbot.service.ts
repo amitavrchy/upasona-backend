@@ -7,6 +7,7 @@ import { and, asc, cosineDistance, desc, eq, gte, ilike, inArray, isNotNull, or,
 import type { Redis } from 'ioredis';
 import type { Database } from '../../db/database.js';
 import type { Tradition } from '../../db/columns.js';
+import { currentBrand } from '../../common/brand.js';
 import type { Env } from '../../config/env.js';
 import { REDIS, RedisCache } from '../../common/redis/redis.module.js';
 import { decodeCursor, encodeCursor } from '../../common/http/pagination.js';
@@ -166,7 +167,7 @@ export class ChatbotService {
     try {
       const stream = this.answerer.answer(
         {
-          system: systemPrompt(input.locale, t('chatbot.notFound')),
+          system: systemPrompt(input.locale, t('chatbot.notFound'), currentBrand(this.config).app),
           history: await this.history(conversation.id),
           passages: passages.map((p) => ({ source: p.url ?? `upasona:document/${p.documentId}${p.page ? `#page=${p.page}` : ''}`, title: p.title, text: p.text })),
           question,

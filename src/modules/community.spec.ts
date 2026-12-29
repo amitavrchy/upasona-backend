@@ -77,8 +77,10 @@ describe('event calendar export', () => {
         recurrence: 'none', recurrenceUntil: null, timezone: 'Asia/Dhaka', updatedAt: new Date('2026-12-11T00:00:00Z'),
       },
       'bn',
-      'https://upasona.app/events/kirtan',
+      'https://example.org/events/kirtan',
+      'Daily Vedic Life',
     );
+    expect(ics).toContain('PRODID:-//Daily Vedic Life//Events//EN');
     expect(ics).toContain('DTSTART:20261220T120000Z');
     expect(ics).toContain('SUMMARY:কীর্তন\\, সন্ধ্যা\\; বিশেষ');
     expect(ics).toContain('STATUS:CANCELLED');

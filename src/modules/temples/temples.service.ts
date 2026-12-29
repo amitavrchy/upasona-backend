@@ -181,7 +181,7 @@ export class TemplesService {
 
   async submit(userId: string, input: { templeId?: string; data: SubmissionData; note?: string }) {
     const term = outOfScopeTerm(input.data.name, input.data.description, input.note);
-    if (term) throw new BadRequestException(`Out of scope for Upasona: ${term}`);
+    if (term) throw new BadRequestException(`Out of scope for this app: ${term}`);
     if (input.templeId) await this.get(input.templeId);
     const pending = await this.db
       .select({ n: sql<number>`count(*)::int` })

@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, NotFoundException, type OnModuleInit }
 import { ConfigService } from '@nestjs/config';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { currentBrand } from '../../common/brand.js';
 import type { Env } from '../../config/env.js';
 import type { Database } from '../../db/database.js';
 import { contentVersions, sources, users } from '../../db/core.schema.js';
@@ -274,12 +275,14 @@ export class SanskritService implements OnModuleInit {
     const title = pickText(t.title, 'en');
     const issuedAt = new Date();
     const verifyUrl = `${this.config.get('PUBLIC_WEB_URL').replace(/\/$/, '')}/certificates/${code}`;
-    const pdf = await certificatePdf({ name: name || 'Upasona learner', title, score, code, issuedAt, verifyUrl });
+    const { app } = currentBrand(this.config);
+    const recipientName = name || `${app} learner`;
+    const pdf = await certificatePdf({ app, name: recipientName, title, score, code, issuedAt, verifyUrl });
     const pdfKey = this.media.ownKey(`users/${userId}/certificates/${code}.pdf`);
     await this.media.putBuffer(pdfKey, pdf, 'application/pdf');
     const [row] = await this.db
       .insert(sanskritCertificates)
-      .values({ userId, testId: t.id, code, recipientName: name || 'Upasona learner', title, score, pdfKey, issuedAt })
+      .values({ userId, testId: t.id, code, recipientName, title, score, pdfKey, issuedAt })
       .returning();
     return this.certificateView(row);
   }
@@ -292,7 +295,7 @@ export class SanskritService implements OnModuleInit {
       recipientName: c.recipientName,
       score: c.score,
       issuedAt: c.issuedAt,
-      downloadUrl: await this.media.url(c.pdfKey, { download: `upasona-certificate-${c.code}.pdf` }),
+      downloadUrl: await this.media.url(c.pdfKey, { download: `${currentBrand(this.config).slug}-certificate-${c.code}.pdf` }),
     };
   }
 

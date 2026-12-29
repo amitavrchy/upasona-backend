@@ -1,10 +1,13 @@
-import { Inject, Injectable, Module } from '@nestjs/common';
+import { Inject, Injectable, Module, type MiddlewareConsumer, type NestMiddleware, type NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerGuard, ThrottlerModule, type ThrottlerStorage } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule, type ThrottlerModuleOptions, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 import type { Env } from '../../config/env.js';
 import { REDIS } from '../redis/redis.module.js';
+import { createClientIpResolver, type ClientIpResolver, type IpRequest } from './client-ip.js';
+
+export const CLIENT_IP_RESOLVER = Symbol('CLIENT_IP_RESOLVER');
 
 const SCRIPT = `
 local hits = redis.call('INCR', KEYS[1])
@@ -38,19 +41,62 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
   }
 }
 
+/** Sets `req.clientIp` once per request so the throttler and the audit log agree on the visitor. */
+@Injectable()
+export class ClientIpMiddleware implements NestMiddleware {
+  constructor(@Inject(CLIENT_IP_RESOLVER) private readonly resolver: ClientIpResolver) {}
+
+  use(req: IpRequest, _res: unknown, next: () => void) {
+    req.clientIp = this.resolver.resolve(req);
+    next();
+  }
+}
+
+type TrackedRequest = IpRequest & { user?: { id: string } };
+
+/** Limits count per signed-in user, else per real client IP (see client-ip.ts). */
+export function rateLimitOptions(opts: {
+  limit: number;
+  storage?: ThrottlerStorage;
+  resolver: ClientIpResolver;
+  skip?: boolean;
+}): Extract<ThrottlerModuleOptions, { throttlers: unknown }> {
+  return {
+    throttlers: [{ ttl: 60_000, limit: opts.limit }],
+    storage: opts.storage,
+    getTracker: (r: Record<string, unknown>) => {
+      const req = r as unknown as TrackedRequest;
+      return req.user ? `user:${req.user.id}` : `ip:${req.clientIp ?? opts.resolver.resolve(req)}`;
+    },
+    skipIf: () => !!opts.skip,
+  };
+}
+
+const clientIpProvider = {
+  provide: CLIENT_IP_RESOLVER,
+  inject: [ConfigService],
+  useFactory: (config: ConfigService<Env, true>) => createClientIpResolver(config.get('TRUSTED_PROXIES')),
+};
+
 // Imported after AuthenticationModule so request.user is set: limits count per user, else per IP.
 @Module({
   imports: [
     ThrottlerModule.forRootAsync({
       inject: [ConfigService, REDIS],
-      useFactory: (config: ConfigService<Env, true>, redis: Redis) => ({
-        throttlers: [{ ttl: 60_000, limit: config.get('THROTTLE_LIMIT') }],
-        storage: new RedisThrottlerStorage(redis),
-        getTracker: (req: { user?: { id: string }; ip?: string }) => (req.user ? `user:${req.user.id}` : `ip:${req.ip}`),
-        skipIf: () => config.get('NODE_ENV') === 'test',
-      }),
+      useFactory: (config: ConfigService<Env, true>, redis: Redis) =>
+        rateLimitOptions({
+          limit: config.get('THROTTLE_LIMIT'),
+          storage: new RedisThrottlerStorage(redis),
+          resolver: createClientIpResolver(config.get('TRUSTED_PROXIES')),
+          skip: config.get('NODE_ENV') === 'test',
+        }),
     }),
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [clientIpProvider, ClientIpMiddleware, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  exports: [CLIENT_IP_RESOLVER],
 })
-export class RateLimitModule {}
+export class RateLimitModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(ClientIpMiddleware).forRoutes('*');
+  }
+}

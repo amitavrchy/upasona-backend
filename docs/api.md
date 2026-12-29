@@ -9,7 +9,7 @@ The admin and client web apps generate their TypeScript client from this file wi
 ## Conventions
 | Topic | Rule |
 |---|---|
-| Base URL | `PUBLIC_API_URL`, for example `https://api.upasona.app`. No version prefix: breaking changes get new routes. |
+| Base URL | `PUBLIC_API_URL`, for example `https://api.dailyvediclife.site`. No version prefix: breaking changes get new routes. |
 | Auth | `Authorization: Bearer <access token>`. Access tokens last 15 minutes. Refresh tokens rotate on every `POST /auth/refresh`; reusing an old one revokes the whole session family. |
 | Who can call | Public routes need no token. User routes need any signed-in user. Admin routes (`/admin/**`) need a staff role with the module permission, for example `upasona:publish`. |
 | Locale | `?lang=` wins, then `Accept-Language`, then the user's saved locale, then `bn`. Localized fields come back resolved to a single string per field, falling back to Bangla. Admin routes return the full `{ bn, en, hi, sa }` objects. |

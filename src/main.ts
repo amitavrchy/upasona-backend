@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { createClientIpResolver, trustedProxiesFromEnv } from './common/http/client-ip.js';
 import { setupOpenApi } from './openapi.js';
 import { ObserveInstrument } from './observe.js';
 
@@ -16,7 +17,9 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   }),
 });
 
-app.set('trust proxy', 1);
+// req.ip honours forwarding headers only from TRUSTED_PROXIES (rate limits use the same rule).
+const { isTrusted } = createClientIpResolver(trustedProxiesFromEnv());
+app.set('trust proxy', (addr: string) => isTrusted(addr));
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.useBodyParser('json', { limit: '12mb' });
 const origins = (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);

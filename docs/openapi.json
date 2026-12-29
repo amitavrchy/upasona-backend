@@ -57639,8 +57639,8 @@
     }
   },
   "info": {
-    "title": "Upasona API",
-    "description": "REST API for the Upasona mobile app, client web panel and admin panel. Send Accept-Language (bn, en, hi, sa) or ?lang= to choose the content language. Admin routes live under /admin and need a staff role with the module permission.",
+    "title": "Daily Vedic Life API",
+    "description": "REST API for the Daily Vedic Life mobile app, client web panel and admin panel. Send Accept-Language (bn, en, hi, sa) or ?lang= to choose the content language. Admin routes live under /admin and need a staff role with the module permission.",
     "version": "1.0",
     "contact": {}
   },

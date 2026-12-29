@@ -20,6 +20,7 @@ export class AuditInterceptor implements NestInterceptor {
       params: Record<string, string>;
       body: unknown;
       ip?: string;
+      clientIp?: string;
       headers: Record<string, string | undefined>;
       user?: { id: string };
     }>();
@@ -35,7 +36,7 @@ export class AuditInterceptor implements NestInterceptor {
           entityType: segments.filter((s) => !/^[0-9a-f-]{36}$/i.test(s)).join('.'),
           entityId: req.params?.id ?? (typeof resultId === 'string' ? resultId : undefined),
           diff: req.body,
-          ip: req.ip,
+          ip: req.clientIp ?? req.ip,
           userAgent: req.headers['user-agent'],
         });
       }),

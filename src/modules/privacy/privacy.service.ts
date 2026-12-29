@@ -1,4 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { currentBrand } from '../../common/brand.js';
+import type { Env } from '../../config/env.js';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
@@ -22,6 +25,7 @@ export class PrivacyService {
     private readonly media: MediaService,
     private readonly tokens: TokenService,
     private readonly keys: UserKeysService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async requestExport(userId: string) {
@@ -38,7 +42,7 @@ export class PrivacyService {
         status: r.status,
         createdAt: r.createdAt,
         completedAt: r.completedAt,
-        downloadUrl: r.status === 'ready' ? await this.media.url(r.fileKey, { download: `upasona-export-${r.id}.zip` }) : null,
+        downloadUrl: r.status === 'ready' ? await this.media.url(r.fileKey, { download: `${currentBrand(this.config).slug}-export-${r.id}.zip` }) : null,
       })),
     );
   }

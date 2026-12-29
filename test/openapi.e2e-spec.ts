@@ -12,6 +12,12 @@ describe('OpenAPI document (e2e)', () => {
     await ctx.app.close();
   });
 
+  it('is titled with the app name', () => {
+    const { info } = buildOpenApiDocument(ctx.app);
+    expect(info.title).toBe('Daily Vedic Life API');
+    expect(info.description).toContain('Daily Vedic Life mobile app');
+  });
+
   it('documents Zod request bodies and query parameters', () => {
     const doc = JSON.parse(JSON.stringify(buildOpenApiDocument(ctx.app)));
     const body = doc.paths['/admin/pranayam/types'].post.requestBody.content['application/json'].schema;

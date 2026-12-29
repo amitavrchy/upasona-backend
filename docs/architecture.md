@@ -21,7 +21,7 @@ flowchart LR
 ```
 
 ## Repositories
-Upasona ships as four repositories. They share no code: the backend publishes `docs/openapi.json`, and each client generates or hand-writes its own typed client from it.
+Daily Vedic Life ships as four repositories, still named after its first name, Upasona. They share no code: the backend publishes `docs/openapi.json`, and each client generates or hand-writes its own typed client from it.
 
 | Repo | Role |
 |---|---|
