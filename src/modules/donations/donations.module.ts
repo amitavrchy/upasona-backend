@@ -9,14 +9,15 @@ import { createAdminCrudController, uuidParam } from '../../common/content/admin
 import { ReqLocale } from '../../common/http/locale.decorator.js';
 import { localizedText, optionalLocalizedText, type Locale } from '../../common/localized.js';
 import { rejectOutOfScope } from '../../common/scope/out-of-scope.js';
+import { centralOnly, divisionOf } from '../../common/scope/division.js';
 import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
 import { SUPPORTED_CURRENCIES } from './donations.money.js';
 import { DonationAppealsService } from './donations.appeals.js';
-import { APPEAL_AUDIENCE, DONATION_METHODS, DONATION_STATUS, donationAppeals, donationCampaigns, type AppealAudience, type DonationMethod, type DonationStatus } from './donations.schema.js';
-import { DonationsService, type CreateDonation } from './donations.service.js';
+import { APPEAL_AUDIENCE, DONATION_METHODS, DONATION_STATUS, RECORDED_METHODS, donationAppeals, donationCampaigns, type AppealAudience, type DonationMethod, type DonationStatus } from './donations.schema.js';
+import { DonationsService, type CreateDonation, type RecordDonation } from './donations.service.js';
 
 const currency = z.enum(SUPPORTED_CURRENCIES as [string, ...string[]]);
 const campaignBase = z.object({
@@ -24,6 +25,10 @@ const campaignBase = z.object({
   title: localizedText,
   description: optionalLocalizedText.nullable().optional(),
   templeId: z.uuid().nullable().optional(),
+  /** A division's own campaign; empty = the whole organisation. */
+  regionId: z.uuid().nullable().optional(),
+  /** The programme it raises money for. */
+  eventId: z.uuid().nullable().optional(),
   beneficiary: z.string().trim().min(2).max(300),
   registrationInfo: z.string().trim().max(300).nullable().optional(),
   currency: currency.default('BDT'),
@@ -52,6 +57,7 @@ const CampaignsAdmin = createAdminCrudController({
   localizedFields: ['title', 'description'],
   labelField: 'title',
   searchColumns: () => [donationCampaigns.slug, donationCampaigns.title],
+  division: () => donationCampaigns.regionId,
 });
 
 const appealBase = z.object({
@@ -92,7 +98,8 @@ export class AppealActionsController {
   @Post('estimate')
   @AdminAccess('donations', 'read')
   @HttpCode(200)
-  estimate(@Body({ schema: z.object({ audience: z.enum(APPEAL_AUDIENCE), tierIds: z.array(z.uuid()).max(50).default([]) }) }) b: { audience: AppealAudience; tierIds: string[] }) {
+  estimate(@CurrentUser() user: AuthUser, @Body({ schema: z.object({ audience: z.enum(APPEAL_AUDIENCE), tierIds: z.array(z.uuid()).max(50).default([]) }) }) b: { audience: AppealAudience; tierIds: string[] }) {
+    centralOnly(user);
     return this.appeals.estimate(b.audience, b.tierIds);
   }
 
@@ -100,14 +107,16 @@ export class AppealActionsController {
   @Post(':id/send')
   @AdminAccess('donations', 'publish')
   @HttpCode(200)
-  send(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ scheduledAt: z.coerce.date().nullable().optional() }) }) b: { scheduledAt?: Date | null }) {
+  send(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ scheduledAt: z.coerce.date().nullable().optional() }) }) b: { scheduledAt?: Date | null }) {
+    centralOnly(user);
     return this.appeals.send(id, b.scheduledAt ?? null);
   }
 
   @Post(':id/cancel')
   @AdminAccess('donations', 'publish')
   @HttpCode(200)
-  cancel(@Param('id', { schema: uuidParam }) id: string) {
+  cancel(@CurrentUser() user: AuthUser, @Param('id', { schema: uuidParam }) id: string) {
+    centralOnly(user);
     return this.appeals.cancel(id);
   }
 }
@@ -212,10 +221,36 @@ export class MyDonationsController {
   }
 }
 
+const recordSchema = z
+  .object({
+    campaignId: z.uuid(),
+    amount: z.number().int().positive().max(10_000_000_000),
+    currency: currency.default('BDT'),
+    method: z.enum(RECORDED_METHODS),
+    transactionId: z.string().trim().min(4).max(60).optional(),
+    payerAccount: z.string().trim().max(60).optional(),
+    paidOn: z.iso.date(),
+    /** The donor, when they are a member; otherwise give a name (or mark it anonymous). */
+    membershipId: z.uuid().optional(),
+    donorName: z.string().trim().min(2).max(120).optional(),
+    donorEmail: z.email().optional(),
+    donorPhone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/).optional(),
+    /** The division that collected it; empty = the campaign's. */
+    regionId: z.uuid().nullable().optional(),
+    anonymous: z.boolean().default(false),
+    message: z.string().trim().max(500).optional(),
+  })
+  .superRefine((d, ctx) => {
+    if (!d.membershipId && !d.donorName && !d.anonymous) ctx.addIssue({ code: 'custom', message: 'Give the donor’s name, choose a member, or mark it anonymous', path: ['donorName'] });
+    if (!['cash', 'other'].includes(d.method) && !d.transactionId) ctx.addIssue({ code: 'custom', message: 'Transaction ID is required for this payment method', path: ['transactionId'] });
+    if (d.paidOn > new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10)) ctx.addIssue({ code: 'custom', message: 'The payment date cannot be in the future', path: ['paidOn'] });
+  });
+
 const listQuery = z.object({
+  regionId: z.uuid().optional(),
   campaignId: z.uuid().optional(),
   status: z.enum(DONATION_STATUS).optional(),
-  method: z.enum(DONATION_METHODS).optional(),
+  method: z.enum(RECORDED_METHODS).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   q: z.string().trim().max(100).optional(),
@@ -223,6 +258,7 @@ const listQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 const reportQuery = z.object({
+  regionId: z.uuid().optional(),
   from: z.coerce.date(),
   to: z.coerce.date(),
   campaignId: z.uuid().optional(),
@@ -239,15 +275,15 @@ export class DonationsAdminController {
   /** Donations people sent in (the review queue with status=pending). */
   @Get()
   @AdminAccess('payments', 'read')
-  list(@Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: DonationStatus; method?: DonationMethod }) {
-    return this.donations.list(q);
+  list(@CurrentUser() user: AuthUser, @Query({ schema: listQuery }) q: z.infer<typeof listQuery> & { status?: DonationStatus; method?: DonationMethod }) {
+    return this.donations.list({ ...q, regionId: divisionOf(user, q.regionId) });
   }
 
   /** Totals by day, campaign, payment method or currency; CSV with format=csv. */
   @Get('report')
   @AdminAccess('donations', 'read')
-  async report(@Query({ schema: reportQuery }) q: z.infer<typeof reportQuery>, @Res({ passthrough: true }) res: Response) {
-    const r = await this.donations.report(q);
+  async report(@CurrentUser() user: AuthUser, @Query({ schema: reportQuery }) q: z.infer<typeof reportQuery>, @Res({ passthrough: true }) res: Response) {
+    const r = await this.donations.report({ ...q, regionId: divisionOf(user, q.regionId) });
     if (q.format === 'csv') {
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="donations-${q.groupBy}.csv"` });
       return this.donations.reportCsv(r);
@@ -255,15 +291,32 @@ export class DonationsAdminController {
     return r;
   }
 
+  /** Enter a donation staff received themselves (cash, a statement line); it counts at once and gets a receipt. */
+  @Post('record')
+  @AdminAccess('payments', 'review')
+  record(@Body({ schema: recordSchema }) b: RecordDonation, @CurrentUser() user: AuthUser) {
+    return this.donations.record(user, b);
+  }
+
+  /** PDF receipt of a received donation. */
+  @Get(':id/receipt')
+  @AdminAccess('payments', 'read')
+  async receipt(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser, @ReqLocale() locale: Locale, @Res() res: Response) {
+    await this.donations.assertDonation(user, id);
+    const { pdf, filename } = await this.donations.staffReceipt(id, locale);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${filename}"`, 'Cache-Control': 'private, no-store' }).send(pdf);
+  }
+
   /** The transaction is in the statement: mark it received (with the amount that arrived, if different) and send the receipt. */
   @Post(':id/verify')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  verify(
+  async verify(
     @Param('id', { schema: uuidParam }) id: string,
     @Body({ schema: z.object({ amount: z.number().int().positive().max(10_000_000_000).optional(), note: z.string().trim().max(500).optional() }) }) b: { amount?: number; note?: string },
     @CurrentUser() user: AuthUser,
   ) {
+    await this.donations.assertDonation(user, id);
     return this.donations.verify(user.id, id, b);
   }
 
@@ -271,7 +324,8 @@ export class DonationsAdminController {
   @Post(':id/reject')
   @AdminAccess('payments', 'review')
   @HttpCode(200)
-  reject(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ reason: z.string().trim().min(3).max(500) }) }) b: { reason: string }, @CurrentUser() user: AuthUser) {
+  async reject(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ reason: z.string().trim().min(3).max(500) }) }) b: { reason: string }, @CurrentUser() user: AuthUser) {
+    await this.donations.assertDonation(user, id);
     return this.donations.reject(user.id, id, b.reason);
   }
 
@@ -279,7 +333,8 @@ export class DonationsAdminController {
   @Post(':id/refund')
   @AdminAccess('donations', 'write')
   @HttpCode(200)
-  refund(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }, @CurrentUser() user: AuthUser) {
+  async refund(@Param('id', { schema: uuidParam }) id: string, @Body({ schema: z.object({ note: z.string().trim().max(500).optional() }) }) b: { note?: string }, @CurrentUser() user: AuthUser) {
+    await this.donations.assertDonation(user, id);
     return this.donations.refund(user.id, id, b.note);
   }
 }

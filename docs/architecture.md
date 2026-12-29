@@ -121,5 +121,12 @@ Besides the main app, the platform hosts organisations (temples, committees), ea
 ## Payments (donations)
 There is no payment gateway. The donor sends money to one of the app's accounts (`donations.paymentAccounts`) and reports the method and transaction ID. The donation stays `pending` until staff with `payments: review` (moderators, editors, Super Admins) find it in the statement and verify it, with the amount that arrived, or reject it with a reason the donor sees. A transaction ID can have one live claim per method. Receipt numbers (`UPS-YYYY-######`) come from a database sequence when a donation is verified. Membership dues work the same way.
 
+## Songothon (organisation CRM)
+Modules `membership`, `songothon` and `funds` together run the organisation: members with tags, remarks and roles; committees by term; attendance; purohits; and accounts.
+
+- **Scope:** an account with `users.scope_region_id` works for one division. Services call `divisionOf` for reads, `writeDivision` for new records and `centralOnly` for actions that reach everyone. Another division's record answers 404 or 403.
+- **Member activity:** `GET /admin/songothon/members/{id}/activity` reads what the member recorded in the app (upasona logs and the daily conduct checklist) with their participation, giving and positions. Journals and notes stay encrypted and are never shown; bookings are only counted.
+- **Accounts:** `FundsService` builds one ledger from verified dues, donations, programme contributions and `fund_entries`. Balance, monthly and yearly totals, programme budgets and charity balances all come from it. A record belongs to the division in `region_id`, or to central when that is null.
+
 ## Analytics
 Daily and monthly active users are counted with Redis HyperLogLog, recorded on authenticated requests, so there are no per-user rows. Product events (`POST /analytics/events`) are stored only with consent, under a keyed-hash pseudonym, and purged after 180 days. A nightly job rolls the counts into `analytics_daily` for the admin dashboard.

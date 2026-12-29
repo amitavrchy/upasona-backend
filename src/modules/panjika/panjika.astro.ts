@@ -99,6 +99,18 @@ export function specialDays(tithi: number, previousTithi: number, between: Span[
   return [...out];
 }
 
+const riseSet = (body: Body, observer: Observer, direction: 1 | -1, from: Date) => SearchRiseSet(body, observer, direction, from, 1.2)?.date ?? null;
+
+/** Sunrise and sunset of one local date at a place; null on polar days without one. */
+export function sunTimes(date: string, loc: Location): { sunrise: Date | null; sunset: Date | null } {
+  const observer = new Observer(loc.latitude, loc.longitude, 0);
+  const start = zonedInstant(date, '00:00', loc.timezone);
+  const end = zonedInstant(addDays(date, 1), '00:00', loc.timezone);
+  const within = (d: Date | null) => (d && d >= start && d < end ? d : null);
+  const sunrise = within(riseSet(Body.Sun, observer, 1, start));
+  return { sunrise, sunset: within(riseSet(Body.Sun, observer, -1, sunrise ?? start)) };
+}
+
 /** Compute one local date's panjika for a place. */
 export function computeDay(date: string, loc: Location): PanjikaComputed {
   const observer = new Observer(loc.latitude, loc.longitude, 0);
@@ -106,10 +118,9 @@ export function computeDay(date: string, loc: Location): PanjikaComputed {
   const start = midnight(date);
   const end = midnight(addDays(date, 1));
   const within = (d: Date | null) => (d && d >= start && d < end ? d : null);
-  const find = (body: Body, direction: 1 | -1, from: Date) => SearchRiseSet(body, observer, direction, from, 1.2)?.date ?? null;
+  const find = (body: Body, direction: 1 | -1, from: Date) => riseSet(body, observer, direction, from);
 
-  const sunrise = within(find(Body.Sun, 1, start));
-  const sunset = within(find(Body.Sun, -1, sunrise ?? start));
+  const { sunrise, sunset } = sunTimes(date, loc);
   // Polar days without a sunrise fall back to 06:00 local as the reference moment.
   const ref = sunrise ?? zonedInstant(date, '06:00', loc.timezone);
   const nextRef = find(Body.Sun, 1, end) ?? zonedInstant(addDays(date, 1), '06:00', loc.timezone);

@@ -144,7 +144,7 @@ export class ContentAdminController {
   }
 
   private async readable(user: AuthUser, action: 'read' | 'review' = 'read') {
-    const perms = await this.permissions.forRole(user.role);
+    const perms = await this.permissions.forUser(user);
     return this.registry.all().filter((r) => perms[r.module]?.includes(action));
   }
 

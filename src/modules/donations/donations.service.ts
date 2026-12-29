@@ -6,11 +6,13 @@ import { Mailer } from '@nestjs/mail';
 import { and, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
-import { isUniqueViolation } from '../../db/errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../db/errors.js';
 import type { Env } from '../../config/env.js';
 import { pickText, type Locale } from '../../common/localized.js';
 import { currentTenant, withTenantQuery } from '../../common/tenancy/tenant-context.js';
+import { memberOf, writeDivision } from '../../common/scope/division.js';
 import { MediaService } from '../media/media.service.js';
+import { memberships } from '../membership/membership.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { AuthUser } from '../users/user.types.js';
@@ -30,6 +32,7 @@ const METHOD_NAMES: Record<string, string> = {
   upay: 'Upay',
   bank: 'Bank transfer',
   other: 'Other',
+  cash: 'Cash',
   sslcommerz: 'SSLCommerz',
   stripe: 'Card (Stripe)',
   razorpay: 'Razorpay',
@@ -49,6 +52,26 @@ export interface CreateDonation {
   anonymous: boolean;
   message?: string;
 }
+
+export interface RecordDonation {
+  campaignId: string;
+  amount: number;
+  currency: string;
+  method: DonationMethod;
+  transactionId?: string;
+  payerAccount?: string;
+  paidOn: string;
+  /** The donor, when they are a member. */
+  membershipId?: string;
+  donorName?: string;
+  donorEmail?: string;
+  donorPhone?: string;
+  regionId?: string | null;
+  anonymous: boolean;
+  message?: string;
+}
+
+const receiptNo = () => sql`'UPS-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('${sql.raw(donationReceiptSeq.seqName ?? 'donation_receipt_seq')}')::text, 6, '0')`;
 
 /**
  * Donations without a payment gateway: the donor sends money to one of the organisation's
@@ -180,6 +203,7 @@ export class DonationsService {
         .insert(donations)
         .values({
           campaignId: c.id,
+          regionId: c.regionId,
           userId: user?.id ?? null,
           amount: input.amount,
           currency: input.currency,
@@ -335,7 +359,7 @@ export class DonationsService {
         reviewedAt: new Date(),
         reviewNote: input.note ?? null,
         failureReason: null,
-        receiptNo: sql`'UPS-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('${sql.raw(donationReceiptSeq.seqName ?? 'donation_receipt_seq')}')::text, 6, '0')`,
+        receiptNo: receiptNo(),
       })
       .where(and(eq(donations.id, id), eq(donations.status, 'pending')))
       .returning();
@@ -356,6 +380,70 @@ export class DonationsService {
     return row;
   }
 
+  /** Staff limited to a division review what was paid into its own account; central staff review everything. */
+  async assertDonation(user: Pick<AuthUser, 'scopeRegionId'>, id: string) {
+    if (!user.scopeRegionId) return;
+    const [d] = await this.db.select({ regionId: donations.regionId }).from(donations).where(eq(donations.id, id));
+    if (d?.regionId !== user.scopeRegionId) throw new NotFoundException('Donation not found');
+  }
+
+  /**
+   * Staff enter a donation they received themselves (cash in hand, a line on the statement): it
+   * counts at once and gets a receipt. The donor may be a member, or anyone by name.
+   */
+  async record(staff: Pick<AuthUser, 'id' | 'scopeRegionId'>, input: RecordDonation) {
+    const [c] = await this.db.select().from(donationCampaigns).where(eq(donationCampaigns.id, input.campaignId));
+    if (!c || (staff.scopeRegionId && c.regionId && c.regionId !== staff.scopeRegionId)) throw new NotFoundException('Campaign not found');
+    if (!c.acceptedCurrencies.includes(input.currency)) throw new BadRequestException(`This campaign takes ${c.acceptedCurrencies.join(', ')}`);
+    let donor: { userId: string; fullName: string } | undefined;
+    if (input.membershipId) {
+      [donor] = await this.db
+        .select({ userId: memberships.userId, fullName: memberships.fullName })
+        .from(memberships)
+        .where(and(eq(memberships.id, input.membershipId), staff.scopeRegionId ? eq(memberships.regionId, staff.scopeRegionId) : undefined));
+      if (!donor) throw new NotFoundException('Member not found');
+    }
+    try {
+      const [row] = await this.db
+        .insert(donations)
+        .values({
+          campaignId: c.id,
+          userId: donor?.userId ?? null,
+          regionId: writeDivision(staff, input.regionId === undefined ? (staff.scopeRegionId ?? c.regionId) : input.regionId),
+          recordedBy: staff.id,
+          amount: input.amount,
+          currency: input.currency,
+          method: input.method,
+          transactionId: input.transactionId?.trim() || null,
+          payerAccount: input.payerAccount?.trim() || null,
+          paidOn: input.paidOn,
+          donorName: input.donorName ?? donor?.fullName ?? null,
+          donorEmail: input.donorEmail?.toLowerCase() ?? null,
+          donorPhone: input.donorPhone ?? null,
+          anonymous: input.anonymous,
+          message: input.message ?? null,
+          status: 'succeeded',
+          // Reports group by when the money came in, not when it was typed in.
+          paidAt: new Date(`${input.paidOn}T12:00:00Z`) < new Date() ? new Date(`${input.paidOn}T12:00:00Z`) : new Date(),
+          reviewedBy: staff.id,
+          reviewedAt: new Date(),
+          receiptNo: receiptNo(),
+        })
+        .returning();
+      await this.thank(row);
+      return row;
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('This transaction ID is already recorded');
+      if (isForeignKeyViolation(error)) throw new BadRequestException('Unknown division');
+      throw error;
+    }
+  }
+
+  /** The receipt of any received donation, for staff to print or send. */
+  async staffReceipt(id: string, locale: Locale) {
+    return this.receipt(id, null, this.accessToken(id), locale);
+  }
+
   /** Record money given back to the donor (outside the app). */
   async refund(reviewerId: string, id: string, note?: string) {
     const [row] = await this.db
@@ -369,7 +457,7 @@ export class DonationsService {
 
   // ---------- admin ----------
 
-  async list(q: { campaignId?: string; status?: DonationStatus; method?: DonationMethod; from?: Date; to?: Date; q?: string; limit: number; offset: number }) {
+  async list(q: { regionId?: string; campaignId?: string; status?: DonationStatus; method?: DonationMethod; from?: Date; to?: Date; q?: string; limit: number; offset: number }) {
     const term = q.q ? `%${q.q.replace(/[%_\\]/g, '\\$&')}%` : null;
     const rows = await this.db
       .select({ d: donations, campaignTitle: donationCampaigns.title, userName: users.name, userPhone: users.phone })
@@ -378,6 +466,8 @@ export class DonationsService {
       .leftJoin(users, eq(users.id, donations.userId))
       .where(
         and(
+          // A division sees what came into its account and what its own members gave elsewhere.
+          q.regionId ? or(eq(donations.regionId, q.regionId), memberOf(donations.userId, q.regionId)) : undefined,
           q.campaignId ? eq(donations.campaignId, q.campaignId) : undefined,
           q.status ? eq(donations.status, q.status) : undefined,
           q.method ? eq(donations.method, q.method) : undefined,
@@ -403,7 +493,7 @@ export class DonationsService {
   }
 
   /** Received and refunded totals grouped by day, campaign, payment method or currency (always split by currency). */
-  async report(q: { from: Date; to: Date; campaignId?: string; groupBy: 'day' | 'campaign' | 'method' | 'currency' }) {
+  async report(q: { regionId?: string; from: Date; to: Date; campaignId?: string; groupBy: 'day' | 'campaign' | 'method' | 'currency' }) {
     const key = {
       day: sql<string>`to_char(date_trunc('day', ${donations.paidAt}), 'YYYY-MM-DD')`,
       campaign: sql<string>`${donations.campaignId}::text`,
@@ -425,6 +515,7 @@ export class DonationsService {
           inArray(donations.status, ['succeeded', 'refunded']),
           gte(donations.paidAt, q.from),
           lt(donations.paidAt, q.to),
+          q.regionId ? eq(donations.regionId, q.regionId) : undefined,
           q.campaignId ? eq(donations.campaignId, q.campaignId) : undefined,
         ),
       )

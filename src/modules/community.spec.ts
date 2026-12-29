@@ -74,7 +74,7 @@ describe('event calendar export', () => {
         address: null,
         onlineUrl: null,
         cancelledAt: new Date(),
-        updatedAt: new Date('2026-12-11T00:00:00Z'),
+        recurrence: 'none', recurrenceUntil: null, timezone: 'Asia/Dhaka', updatedAt: new Date('2026-12-11T00:00:00Z'),
       },
       'bn',
       'https://upasona.app/events/kirtan',

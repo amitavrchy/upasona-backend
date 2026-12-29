@@ -10,6 +10,8 @@ export interface AuthUser {
   locale: 'bn' | 'en' | 'hi' | 'sa';
   timezone: string;
   regionId: string | null;
+  /** Staff of one division: every admin read and write is limited to it. Null = central. */
+  scopeRegionId: string | null;
   disabled: boolean;
 }
 

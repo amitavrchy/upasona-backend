@@ -464,6 +464,22 @@ erDiagram
   users ||--o{ forum_votes : casts
   users ||--o{ forum_reports : files
   users ||--o| forum_bans : "may have"
+  users ||--o| memberships : "is a member"
+  regions |o--o{ memberships : "division"
+  member_roles |o--o{ memberships : "position"
+  memberships ||--o{ member_payments : pays
+  memberships ||--o{ member_dues : owes
+  memberships ||--o{ member_remarks : "staff notes"
+  memberships ||--o{ member_tag_links : tagged
+  member_tags ||--o{ member_tag_links : "related"
+  regions |o--o{ committees : "null = central"
+  committees ||--o{ committee_members : "term"
+  memberships ||--o{ committee_members : serves
+  community_events ||--o{ event_sessions : "one per date"
+  event_sessions ||--o{ event_attendance : roll
+  community_events |o--o{ fund_entries : "programme"
+  donation_campaigns |o--o{ fund_entries : "charity spending"
+  regions |o--o{ fund_entries : "null = central"
 
   temples {
     uuid id PK
@@ -510,6 +526,21 @@ erDiagram
     timestamptz startsAt
     int capacity
     timestamptz cancelledAt
+  }
+  committees {
+    uuid id PK
+    uuid regionId FK
+    text status
+  }
+  fund_entries {
+    uuid id PK
+    text kind
+    text category
+    bigint amount
+    date occurredOn
+    uuid regionId FK
+    uuid eventId FK
+    uuid campaignId FK
   }
   event_rsvps {
     uuid eventId PK

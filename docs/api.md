@@ -30,7 +30,7 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Catalog and settings | `/regions`, `/sources`, `/settings` | `/admin/regions`, `/admin/sources`, `/admin/settings`, `/admin/media` |
 | Notifications | `/notifications/devices`, `/notifications/prefs`, `/notifications/inbox` | `/admin/notifications/campaigns` (segments, schedule, A/B), templates, delivery log |
 | Sync | `GET /sync?since=&domains=`, `POST /sync` | n/a |
-| Upasona (3.1) | `/upasona/today`, `/upasona/schedule`, `/upasona/my-schedule`, `/upasona/logs`, `/upasona/skip`, `/upasona/history`, `/upasona/stats`, `/upasona/summary`, `/upasona/benefit-cards[/today]`, `/upasona/settings` | sessions, schedules (CSV import, copy-forward, calendar, validation), benefit cards, nudge templates, analytics |
+| Upasona (3.1) | `/upasona/today`, `/upasona/schedule`, `/upasona/my-schedule`, `/upasona/logs`, `/upasona/skip`, `/upasona/history`, `/upasona/stats`, `/upasona/summary`, `/upasona/benefit-cards[/today]`, `/upasona/settings` | sessions, schedules (CSV import, copy-forward, calendar, validation), times by sunrise and sunset (`/admin/upasona/sun-times`), benefit cards, nudge templates, analytics |
 | Pranayam (3.2) | `/pranayam/types`, `/pranayam/acknowledgements`, `/pranayam/sessions`, `/pranayam/history`, `/pranayam/stats` | types (levels, safety, media) |
 | Ashtanga (3.3) | `/ashtanga/limbs`, `/ashtanga/days/{date}`, `/ashtanga/timers`, `/ashtanga/radar`, `/ashtanga/counters`, `/ashtanga/journal`, `/ashtanga/prompts/today` | limbs, items, prompts |
 | Scripture (3.4) | `/scripture/texts`, chapters, whole text for offline (`/scripture/texts/{slug}/offline`), verses, search, plans, enrollments (pause, resume, catch-up), bookmarks, notes, reads, progress | texts, chapters, verses (CSV/JSON import), commentaries, plans |
@@ -47,6 +47,9 @@ The admin and client web apps generate their TypeScript client from this file wi
 | Pandits (3.14) | `/pandits`, availability, `POST /pandits/{id}/bookings`, `/me/pandit-bookings` (cancel, review); the pandit's own `/me/pandit/bookings/{id}/accept\|decline\|cancel\|complete` | pandits, bookings, reviews, link a user account |
 | Donations (3.14) | `/donations/campaigns`, `/donations/payment-options`, `POST /donations` (method + transaction ID), status, receipt PDF, `/me/donations` | campaigns, donations (review queue), verify, reject, report (JSON or CSV), refund |
 | Events (3.14) | `/events`, `/events/{id}/ics`, `PUT\|DELETE /events/{id}/rsvp`, `/me/events` | events, cancel, attendees |
+| Membership | `/membership/options`, `/membership/committee`, `/me/membership` (apply, withdraw, payments, receipt) | `/admin/membership/members` (add, edit, delete, approve, status, remarks), `tags`, `tag-members`, `payments`, `sheet`, `collections` |
+| Songothon | n/a | `/admin/songothon/dashboard`, `divisions`, `members/{id}/activity`, `members/{id}/purohit`, `purohits`, `committees` (members, activate, end, renew), `attendance`, `events/{id}/sessions/{date}` |
+| Funds | n/a | `/admin/funds/summary`, `entries` (CSV export), `programs`, `campaigns`, `options` |
 | Forum (3.14) | `/forum/categories`, posts, answers, accept, vote, report | moderation queue, reports, moderate, pin/lock, bans, categories, moderation terms |
 | Videos | `/videos` (category, tradition, tag, language, `q` search, cursor), `/videos/categories`, `/videos/{id}` (stream, embed, download URLs, related), `/me/videos/favorites` (synced as `video_favorites`) | `/admin/videos` (upload or YouTube/Vimeo/HTTPS URL, workflow) |
 | Analytics | `POST /analytics/events` (stored only with consent) | `/admin/dashboard/overview`, `engagement`, `funnels`, `popular`, `history` |

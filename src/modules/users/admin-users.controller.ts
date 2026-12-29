@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { ApiTags } from '@nestjs/swagger';
@@ -6,6 +6,7 @@ import { and, desc, eq, ilike, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../db/database.js';
 import { auditLog, userRole, users } from '../../db/core.schema.js';
+import { isForeignKeyViolation } from '../../db/errors.js';
 import { uuidParam } from '../../common/content/admin-crud.factory.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from './user.types.js';
@@ -16,7 +17,12 @@ const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   before: z.coerce.date().optional(),
 });
-const updateSchema = z.object({ role: z.enum(userRole.enumValues).optional(), disabled: z.boolean().optional() });
+const updateSchema = z.object({
+  role: z.enum(userRole.enumValues).optional(),
+  disabled: z.boolean().optional(),
+  /** Limit this staff member to one division; null = central (all divisions). */
+  scopeRegionId: z.uuid().nullable().optional(),
+});
 
 @ApiTags('admin:users')
 @Controller('admin/users')
@@ -36,6 +42,7 @@ export class AdminUsersController {
         role: users.role,
         locale: users.locale,
         disabled: users.disabled,
+        scopeRegionId: users.scopeRegionId,
         lastActiveAt: users.lastActiveAt,
         createdAt: users.createdAt,
       })
@@ -68,14 +75,23 @@ export class AdminUsersController {
       .where(and(eq(users.id, id), eq(users.platformStaff, false)));
     if (!target) throw new ForbiddenException();
     const touchesSuper = body.role === 'super_admin' || target.role === 'super_admin';
-    if ((body.role || touchesSuper) && actor.role !== 'super_admin') throw new ForbiddenException('Only a Super Admin can change roles');
+    if ((body.role || body.scopeRegionId !== undefined || touchesSuper) && actor.role !== 'super_admin') throw new ForbiddenException('Only a Super Admin can change roles');
+    const role = body.role ?? target.role;
+    if (body.scopeRegionId && ['super_admin', 'user'].includes(role)) throw new BadRequestException('Only editors, reviewers and moderators can be limited to a division');
     if (id === actor.id && (body.disabled || (body.role && body.role !== actor.role))) throw new ForbiddenException('You cannot demote or disable yourself');
     if (target.role === 'super_admin' && body.role && body.role !== 'super_admin') {
       const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(users).where(and(eq(users.role, 'super_admin'), eq(users.platformStaff, false), eq(users.disabled, false)));
       if (n <= 1) throw new ForbiddenException('At least one Super Admin must remain');
     }
-    const [row] = await this.db.update(users).set(body).where(eq(users.id, id)).returning({ id: users.id, role: users.role, disabled: users.disabled });
-    return row;
+    // A super admin is always central, and an app user has no scope to keep.
+    const set = ['super_admin', 'user'].includes(role) ? { ...body, scopeRegionId: null } : body;
+    try {
+      const [row] = await this.db.update(users).set(set).where(eq(users.id, id)).returning({ id: users.id, role: users.role, disabled: users.disabled, scopeRegionId: users.scopeRegionId });
+      return row;
+    } catch (error) {
+      if (isForeignKeyViolation(error)) throw new BadRequestException('Unknown division');
+      throw error;
+    }
   }
 }
 

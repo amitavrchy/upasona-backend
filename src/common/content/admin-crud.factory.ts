@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -14,13 +16,14 @@ import {
 import { CurrentUser } from '@nestjs/authentication';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ApiTags } from '@nestjs/swagger';
-import type { SQL } from 'drizzle-orm';
+import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { z, type ZodType } from 'zod';
 import { contentStatus, type ContentStatus } from '../../db/columns.js';
 import type { AdminModule } from '../../db/core.schema.js';
 import { AdminAccess } from '../../modules/rbac/admin-access.decorator.js';
 import type { AuthUser } from '../../modules/users/user.types.js';
+import { centralOnly, divisionOf } from '../scope/division.js';
 import { ContentRegistry } from './content.registry.js';
 import { ContentService } from './content.service.js';
 import { parseCsv, toCsv } from './csv.js';
@@ -65,6 +68,12 @@ export interface AdminCrudOptions<C extends ZodType, U extends ZodType, F extend
   filters?: F;
   where?: (filters: z.infer<F>) => SQL | undefined;
   orderColumn?: () => PgColumn;
+  /**
+   * The column naming the division a row belongs to (property `regionId`). Staff limited to a
+   * division list their own rows and the shared ones (null), and write only their own. Without
+   * it they may read the type but not change it.
+   */
+  division?: () => PgColumn;
   /** Transform validated input before it is written (e.g. compute derived columns). */
   beforeWrite?: (data: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
 }
@@ -106,6 +115,16 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
   const exportSchema = z.object({ format: z.enum(['json', 'csv']).default('json') }).extend(opts.filters?.shape ?? {});
   const module = opts.module;
   const updateSchema = withoutDefaults(opts.update);
+  /** What a division's staff may list: their own rows and the shared ones. */
+  const visible = (user: AuthUser) => (user.scopeRegionId && opts.division ? or(eq(opts.division(), user.scopeRegionId), isNull(opts.division())) : undefined);
+  /** Division for a new or changed row: staff limited to one can't write into another, or into a shared type. */
+  const stamp = (data: Record<string, unknown>, user: AuthUser, op: 'create' | 'update') => {
+    if (!user.scopeRegionId) return data;
+    if (!opts.division) return centralOnly(user), data;
+    if (data.regionId === undefined && op === 'update') return data;
+    if (data.regionId === null && op === 'update') throw new ForbiddenException('Only central staff can do this');
+    return { ...data, regionId: divisionOf(user, data.regionId as string | null | undefined) };
+  };
   const prepare = async (data: unknown) => (opts.beforeWrite ? opts.beforeWrite(data as Record<string, unknown>) : (data as Record<string, unknown>));
 
   @ApiTags(`admin:${module}`)
@@ -129,7 +148,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
 
     @Get()
     @AdminAccess(module, 'read')
-    list(@Query({ schema: listSchema }) raw: z.infer<typeof listSchema>) {
+    list(@Query({ schema: listSchema }) raw: z.infer<typeof listSchema>, @CurrentUser() user: AuthUser) {
       const query = raw as ListQuery;
       return this.content.list(opts.table as never, {
         limit: query.limit,
@@ -137,21 +156,21 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
         q: query.q,
         status: query.status,
         searchColumns: opts.searchColumns?.(),
-        where: opts.where?.(query as z.infer<F>),
+        where: and(opts.where?.(query as z.infer<F>), visible(user)),
         orderColumn: opts.orderColumn?.(),
       });
     }
 
     @Get('export')
     @AdminAccess(module, 'read')
-    async export(@Query({ schema: exportSchema }) query: z.infer<typeof exportSchema>) {
+    async export(@Query({ schema: exportSchema }) query: z.infer<typeof exportSchema>, @CurrentUser() user: AuthUser) {
       const all: Record<string, unknown>[] = [];
       let cursor: string | undefined;
       do {
         const page = await this.content.list(opts.table as never, {
           limit: 200,
           cursor,
-          where: opts.where?.(query as z.infer<F>),
+          where: and(opts.where?.(query as z.infer<F>), visible(user)),
           orderColumn: opts.orderColumn?.(),
         });
         all.push(...page.items);
@@ -162,16 +181,30 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
 
     @Get(':id')
     @AdminAccess(module, 'read')
-    get(@Param('id', { schema: uuidParam }) id: string) {
+    async get(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser) {
+      await this.allowed(id, user, 'read');
       return this.content.get(opts.table as never, id);
     }
 
     @Post()
     @AdminAccess(module, 'write')
     async create(@Body({ schema: opts.create }) body: z.infer<C>, @CurrentUser() user: AuthUser) {
-      const row = await this.content.create(opts.table as never, opts.entityType, await prepare(body), user);
+      const row = await this.content.create(opts.table as never, opts.entityType, stamp(await prepare(body), user, 'create'), user);
       await this.saved(row, 'create');
       return row;
+    }
+
+    /** The row, if this staff member may see it (`read`) or change it (`write`). */
+    async allowed(id: string, user: AuthUser, need: 'read' | 'write') {
+      if (!user.scopeRegionId) return;
+      if (!opts.division) {
+        if (need === 'write') centralOnly(user);
+        return;
+      }
+      const { regionId } = await this.content.get(opts.table as never, id);
+      if (regionId === user.scopeRegionId || (need === 'read' && regionId === null)) return;
+      if (regionId === null) centralOnly(user);
+      throw new NotFoundException();
     }
 
     /** Lets other modules react to an admin edit (e.g. a membership type's fee). Never fails the write. */
@@ -183,6 +216,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @AdminAccess(module, 'write')
     @HttpCode(200)
     async import(@Body({ schema: importSchema }) body: z.infer<typeof importSchema>, @CurrentUser() user: AuthUser) {
+      if (!opts.division) centralOnly(user);
       const rows = (body.rows ?? (body.csv ? parseCsv(body.csv) : [])).map((r) => ({ ...body.defaults, ...r }));
       const errors: { row: number; message: string }[] = [];
       const valid: Record<string, unknown>[] = [];
@@ -195,7 +229,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       let created = 0;
       for (const [i, data] of valid.entries()) {
         try {
-          await this.content.create(opts.table as never, opts.entityType, await prepare(data), user);
+          await this.content.create(opts.table as never, opts.entityType, stamp(await prepare(data), user, 'create'), user);
           created++;
         } catch (error) {
           errors.push({ row: i + 1, message: (error as Error).message });
@@ -211,7 +245,8 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       @Body({ schema: updateSchema }) body: z.infer<U>,
       @CurrentUser() user: AuthUser,
     ) {
-      const row = await this.content.update(opts.table as never, opts.entityType, module, id, await prepare(body), user);
+      await this.allowed(id, user, 'write');
+      const row = await this.content.update(opts.table as never, opts.entityType, module, id, stamp(await prepare(body), user, 'update'), user);
       await this.saved(row, 'update');
       return row;
     }
@@ -219,7 +254,8 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @Delete(':id')
     @AdminAccess(module, 'delete')
     @HttpCode(204)
-    async remove(@Param('id', { schema: uuidParam }) id: string) {
+    async remove(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser) {
+      await this.allowed(id, user, 'write');
       await this.content.remove(opts.table as never, id);
     }
 
@@ -231,6 +267,7 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       const results: { id: string; ok: boolean; status?: string; error?: string }[] = [];
       for (const id of body.ids) {
         try {
+          await this.allowed(id, user, 'write');
           let row = await this.content.get(opts.table as never, id);
           for (const step of transitionPath(row.status as ContentStatus, body.to)) {
             row = await this.content.transition(opts.table as never, opts.entityType, module, id, step, user, { note: body.note, publishAt: body.publishAt ?? null });
@@ -246,11 +283,12 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
     @Post(':id/transition')
     @AdminAccess(module, 'read') // the specific permission (write/review/publish) is checked per transition
     @HttpCode(200)
-    transition(
+    async transition(
       @Param('id', { schema: uuidParam }) id: string,
       @Body({ schema: transitionSchema }) body: z.infer<typeof transitionSchema>,
       @CurrentUser() user: AuthUser,
     ) {
+      await this.allowed(id, user, 'write');
       return this.content.transition(opts.table as never, opts.entityType, module, id, body.to, user, {
         note: body.note,
         publishAt: body.publishAt ?? null,
@@ -259,13 +297,15 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
 
     @Get(':id/versions')
     @AdminAccess(module, 'read')
-    versions(@Param('id', { schema: uuidParam }) id: string) {
+    async versions(@Param('id', { schema: uuidParam }) id: string, @CurrentUser() user: AuthUser) {
+      await this.allowed(id, user, 'read');
       return this.content.versions(opts.entityType, id);
     }
 
     @Get(':id/versions/:version')
     @AdminAccess(module, 'read')
-    version(@Param('id', { schema: uuidParam }) id: string, @Param('version', { schema: z.coerce.number().int().positive() }) version: number) {
+    async version(@Param('id', { schema: uuidParam }) id: string, @Param('version', { schema: z.coerce.number().int().positive() }) version: number, @CurrentUser() user: AuthUser) {
+      await this.allowed(id, user, 'read');
       return this.content.version(opts.entityType, id, version);
     }
 
@@ -277,6 +317,8 @@ export function createAdminCrudController<C extends ZodType, U extends ZodType, 
       @Param('version', { schema: z.coerce.number().int().positive() }) version: number,
       @CurrentUser() user: AuthUser,
     ) {
+      // An old version may name another division: only central staff bring one back.
+      centralOnly(user);
       return this.content.restore(opts.table as never, opts.entityType, module, id, version, user);
     }
   }

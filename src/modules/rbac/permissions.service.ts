@@ -1,16 +1,19 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
+import { eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import {
   ADMIN_ACTIONS,
   ADMIN_MODULES,
+  regions,
   rolePermissions,
   type AdminAction,
   type AdminModule,
   type UserRole,
 } from '../../db/core.schema.js';
 import { RedisCache } from '../../common/redis/redis.module.js';
-import { defaultPermissions, type PermissionMatrix } from './default-permissions.js';
+import type { AuthUser } from '../users/user.types.js';
+import { DIVISION_ACCESS, defaultPermissions, type PermissionMatrix } from './default-permissions.js';
 
 const CACHE_KEY = 'rbac:matrix';
 const STAFF_ROLES: UserRole[] = ['super_admin', 'editor', 'moderator', 'content_reviewer'];
@@ -54,6 +57,28 @@ export class PermissionsService implements OnApplicationBootstrap {
     if (!STAFF_ROLES.includes(role)) return false;
     const m = await this.matrix();
     return !!m[role]?.[module]?.includes(action);
+  }
+
+  /** `can`, minus what staff limited to one division may not open. */
+  async canUser(user: Pick<AuthUser, 'role' | 'scopeRegionId'>, module: AdminModule, action: AdminAction): Promise<boolean> {
+    if (user.scopeRegionId && !DIVISION_ACCESS[module]?.includes(action)) return false;
+    return this.can(user.role, module, action);
+  }
+
+  /** `forRole`, minus what staff limited to one division may not open. */
+  async forUser(user: Pick<AuthUser, 'role' | 'scopeRegionId'>): Promise<Partial<Record<AdminModule, AdminAction[]>>> {
+    const all = await this.forRole(user.role);
+    if (!user.scopeRegionId) return all;
+    return Object.fromEntries(
+      Object.entries(all)
+        .map(([module, actions]) => [module, actions.filter((a) => DIVISION_ACCESS[module as AdminModule]?.includes(a))] as const)
+        .filter(([, actions]) => actions.length),
+    );
+  }
+
+  async division(id: string) {
+    const [row] = await this.db.select({ id: regions.id, name: regions.name }).from(regions).where(eq(regions.id, id));
+    return row ?? null;
   }
 
   async setRoleModule(role: UserRole, module: AdminModule, actions: AdminAction[]) {

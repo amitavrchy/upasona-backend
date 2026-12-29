@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import { bigint, boolean, date, index, integer, jsonb, pgSequence, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { id, localized, table, timestamps } from '../../db/columns.js';
 import { contentColumns } from '../../db/content-columns.js';
-import { users } from '../../db/core.schema.js';
+import { regions, users } from '../../db/core.schema.js';
+import { communityEvents } from '../events/events.schema.js';
 import { temples } from '../temples/temples.schema.js';
 
 /** Online gateways donations once went through; kept only to read old rows. */
@@ -13,7 +14,9 @@ export type GatewayName = (typeof GATEWAYS)[number];
  * and give the transaction ID; staff check it against the statement. No payment gateway.
  */
 export const DONATION_METHODS = ['bkash', 'nagad', 'rocket', 'upay', 'bank', 'other'] as const;
-export type DonationMethod = (typeof DONATION_METHODS)[number];
+/** Staff may also enter cash they were handed. */
+export const RECORDED_METHODS = [...DONATION_METHODS, 'cash'] as const;
+export type DonationMethod = (typeof RECORDED_METHODS)[number];
 /** pending = sent in, waiting for staff; succeeded = verified; failed = rejected by staff. */
 export const DONATION_STATUS = ['pending', 'succeeded', 'failed', 'cancelled', 'refunded'] as const;
 export type DonationStatus = (typeof DONATION_STATUS)[number];
@@ -25,6 +28,10 @@ export const donationCampaigns = table('donation_campaigns', {
   title: localized().notNull(),
   description: localized(),
   templeId: uuid().references(() => temples.id, { onDelete: 'set null' }),
+  /** A division's own campaign; null = the whole organisation. */
+  regionId: uuid().references(() => regions.id, { onDelete: 'set null' }),
+  /** The programme this campaign raises money for: its donations count in that programme's accounts. */
+  eventId: uuid().references(() => communityEvents.id, { onDelete: 'set null' }),
   /** Who receives the money, and their registration (shown on receipts). */
   beneficiary: text().notNull(),
   registrationInfo: text(),
@@ -49,6 +56,10 @@ export const donations = table(
       .notNull()
       .references(() => donationCampaigns.id, { onDelete: 'restrict' }),
     userId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Whose account the money went into: the campaign's division, or the one that collected it. Null = central. */
+    regionId: uuid().references(() => regions.id, { onDelete: 'set null' }),
+    /** Set when staff entered it (cash, a statement line) instead of the donor. */
+    recordedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     amount: bigint({ mode: 'number' }).notNull(),
     currency: text().notNull(),
     method: text().$type<DonationMethod>(),
@@ -87,6 +98,7 @@ export const donations = table(
     index().on(t.campaignId, t.status),
     index().on(t.userId, t.createdAt),
     index().on(t.status, t.createdAt),
+    index().on(t.regionId, t.paidAt),
     // One live claim per transaction: a rejected one may be corrected and sent again.
     uniqueIndex('donations_trx_unique')
       .on(t.method, sql`lower(${t.transactionId})`)
