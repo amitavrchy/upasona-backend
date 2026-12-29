@@ -76,7 +76,8 @@ import { TenantsModule } from './modules/tenants/tenants.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
         accessToken: { key: config.get('JWT_SECRET'), issuer: config.get('JWT_ISSUER'), ttl: config.get('ACCESS_TOKEN_TTL') as never },
-        refreshToken: { ttl: config.get('REFRESH_TOKEN_TTL') as never, absoluteTtl: '180d' },
+        // The family cap equals the window and slides on each refresh (AuthService.refresh), so no forced logout.
+        refreshToken: { ttl: config.get('REFRESH_TOKEN_TTL') as never, absoluteTtl: config.get('REFRESH_TOKEN_TTL') as never },
       }),
     }),
     AuthorizationModule.forRoot(),

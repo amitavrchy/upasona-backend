@@ -1,11 +1,22 @@
 import { currentTenant } from '../../common/tenancy/tenant-context.js';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TokenService } from '@nestjs/authentication';
+import type { Env } from '../../config/env.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { AuthUser } from '../users/user.types.js';
 import type { Locale } from '../../common/localized.js';
 import { OtpService } from './otp.service.js';
 import { SocialVerifier } from './social-verifier.service.js';
+import { DrizzleRefreshTokenStore } from './refresh-token.store.js';
+
+const UNITS = { ms: 1, s: 1e3, m: 60e3, h: 3600e3, d: 86400e3, w: 7 * 86400e3 } as const;
+/** A duration like '365d' in milliseconds (the units @nestjs/authentication accepts). */
+export function durationMs(value: string): number {
+  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h|d|w)$/.exec(value);
+  if (!m) throw new TypeError(`Invalid duration ${value}`);
+  return Math.round(Number(m[1]) * UNITS[m[2] as keyof typeof UNITS]);
+}
 import type { OtpRequest, OtpVerify, SocialSignIn } from './auth.schemas.js';
 
 export interface SignInResult {
@@ -23,6 +34,8 @@ export class AuthService {
     private readonly social: SocialVerifier,
     private readonly users: UsersRepository,
     private readonly tokens: TokenService,
+    private readonly refreshStore: DrizzleRefreshTokenStore,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   requestOtp(body: OtpRequest, locale: Locale) {
@@ -59,7 +72,11 @@ export class AuthService {
     return this.issue(user, 'apple', false);
   }
 
-  refresh(refreshToken: string) {
+  /** Rotates the token and restarts the sign-in window (REFRESH_TOKEN_TTL from now). */
+  async refresh(refreshToken: string) {
+    if (typeof refreshToken === 'string' && refreshToken) {
+      await this.refreshStore.slideFamilyExpiry(refreshToken, new Date(Date.now() + durationMs(this.config.get('REFRESH_TOKEN_TTL'))));
+    }
     return this.tokens.refresh(refreshToken);
   }
 

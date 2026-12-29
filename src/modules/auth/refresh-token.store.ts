@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { AuthenticationStorage, type RefreshTokenRecord, type RefreshTokenStore } from '@nestjs/authentication';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { refreshTokens, revokedRefreshFamilies } from '../../db/core.schema.js';
 
@@ -42,6 +43,21 @@ export class DrizzleRefreshTokenStore implements RefreshTokenStore {
       usedAt: record.usedAt ?? null,
       claims: record.claims ?? null,
     });
+  }
+
+  /**
+   * Sliding sign-in: moves the family cap of a live, unspent token to `until`, so its successor
+   * (which copies the cap) lasts a full window again. Expired, spent or unknown tokens are untouched.
+   */
+  async slideFamilyExpiry(refreshToken: string, until: Date): Promise<void> {
+    const id = createHash('sha256').update(refreshToken).digest('base64url');
+    const now = new Date();
+    await this.db
+      .update(refreshTokens)
+      .set({ familyExpiresAt: until })
+      .where(
+        and(eq(refreshTokens.id, id), isNull(refreshTokens.usedAt), gt(refreshTokens.expiresAt, now), gt(refreshTokens.familyExpiresAt, now)),
+      );
   }
 
   async markRefreshTokenUsed(id: string, at: Date): Promise<boolean> {

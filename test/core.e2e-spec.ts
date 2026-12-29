@@ -1,3 +1,5 @@
+import { desc, eq } from 'drizzle-orm';
+import { refreshTokens, revokedRefreshFamilies } from '../src/db/core.schema.js';
 import { createTestApp, signUp, type TestContext } from './helpers.js';
 
 describe('API core (e2e)', () => {
@@ -66,6 +68,52 @@ describe('API core (e2e)', () => {
       // Reusing the spent token revokes the family: the newer token stops working too.
       await ctx.http().post('/auth/refresh').send({ refreshToken: u.refreshToken }).expect(401);
       await ctx.http().post('/auth/refresh').send({ refreshToken: first.body.refreshToken }).expect(401);
+    });
+
+    describe('one-year sliding sign-in', () => {
+      const DAY = 86_400_000;
+      const tokensOf = (userId: string) =>
+        ctx.db.select().from(refreshTokens).where(eq(refreshTokens.userId, userId)).orderBy(desc(refreshTokens.createdAt));
+      const daysFromNow = (d: Date) => (d.getTime() - Date.now()) / DAY;
+
+      it('issues a refresh token that lasts 365 days', async () => {
+        const u = await signUp(ctx);
+        const [row] = await tokensOf(u.id);
+        expect(daysFromNow(row.expiresAt)).toBeCloseTo(365, 1);
+        expect(daysFromNow(row.familyExpiresAt)).toBeCloseTo(365, 1);
+      });
+
+      it('restarts the 365-day window on every refresh', async () => {
+        const u = await signUp(ctx);
+        // 355 days later: 10 days left on both the token and its family.
+        const soon = new Date(Date.now() + 10 * DAY);
+        await ctx.db.update(refreshTokens).set({ expiresAt: soon, familyExpiresAt: soon }).where(eq(refreshTokens.userId, u.id));
+
+        const next = await ctx.http().post('/auth/refresh').send({ refreshToken: u.refreshToken }).expect(200);
+        const [latest] = await tokensOf(u.id);
+        expect(daysFromNow(latest.expiresAt)).toBeCloseTo(365, 1);
+        expect(daysFromNow(latest.familyExpiresAt)).toBeCloseTo(365, 1);
+        await ctx.http().get('/me').set({ Authorization: `Bearer ${next.body.accessToken}` }).expect(200);
+        await ctx.http().post('/auth/refresh').send({ refreshToken: next.body.refreshToken }).expect(200);
+      });
+
+      it('does not revive an expired sign-in', async () => {
+        const u = await signUp(ctx);
+        const past = new Date(Date.now() - DAY);
+        await ctx.db.update(refreshTokens).set({ expiresAt: past, familyExpiresAt: past }).where(eq(refreshTokens.userId, u.id));
+        await ctx.http().post('/auth/refresh').send({ refreshToken: u.refreshToken }).expect(401);
+        const [row] = await tokensOf(u.id);
+        expect(row.familyExpiresAt.getTime()).toBe(past.getTime());
+      });
+
+      it('logout revokes the refresh token', async () => {
+        const u = await signUp(ctx);
+        await ctx.http().post('/auth/logout').send({ refreshToken: u.refreshToken }).expect(204);
+        const [row] = await tokensOf(u.id);
+        const revoked = await ctx.db.select().from(revokedRefreshFamilies).where(eq(revokedRefreshFamilies.familyId, row.familyId));
+        expect(revoked).toHaveLength(1);
+        await ctx.http().post('/auth/refresh').send({ refreshToken: u.refreshToken }).expect(401);
+      });
     });
 
     it('requires a token on private routes', async () => {

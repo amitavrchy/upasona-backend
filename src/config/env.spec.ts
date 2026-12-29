@@ -26,4 +26,11 @@ describe('envSchema', () => {
   it('accepts a real production configuration', () => {
     expect(envSchema.safeParse({ ...base, NODE_ENV: 'production' }).success).toBe(true);
   });
+
+  it('defaults to a 365-day sliding sign-in and no console SMS in production', () => {
+    const env = envSchema.parse({ ...base });
+    expect(env.REFRESH_TOKEN_TTL).toBe('365d');
+    expect(env.ALLOW_CONSOLE_SMS_IN_PROD).toBe(false);
+    expect(envSchema.safeParse({ ...base, REFRESH_TOKEN_TTL: '1 year' }).success).toBe(false);
+  });
 });
