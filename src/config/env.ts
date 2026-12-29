@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** The product's public name. Deployments can override it with APP_NAME. */
+export const PRODUCT_NAME = 'Daily Vedic Life';
+
 const csv = z
   .string()
   .default('')
@@ -13,7 +16,10 @@ const csv = z
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(3000),
-  APP_NAME: z.string().default('Upasona'),
+  /** The app's name in emails, SMS, receipts and certificates (organisations use their own). */
+  APP_NAME: z.string().default(PRODUCT_NAME),
+  /** The organisation behind the app, for email signatures. Empty = sign with the app name only. */
+  ORG_NAME: z.string().default('Bangladesh Agniveer'),
   PUBLIC_API_URL: z.url().default('http://localhost:3000'),
   CORS_ORIGINS: csv,
   /** The client web app, for links in certificates, receipts and emails. */
@@ -53,12 +59,13 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_SECURE: z.stringbool().default(false),
-  MAIL_FROM: z.string().default('Upasona <no-reply@upasona.app>'),
+  MAIL_FROM: z.string().default(`${PRODUCT_NAME} <no-reply@dailyvediclife.site>`),
 
   SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
   SMS_HTTP_URL: z.string().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
-  SMS_SENDER_ID: z.string().default('UPASONA'),
+  /** Alphanumeric sender IDs have at most 11 characters, and the gateway must approve them first. */
+  SMS_SENDER_ID: z.string().default('DailyVedic'),
 
   GOOGLE_CLIENT_IDS: csv,
   APPLE_CLIENT_IDS: csv,

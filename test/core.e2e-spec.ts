@@ -18,6 +18,37 @@ describe('API core (e2e)', () => {
       expect(me.body).not.toHaveProperty('dataKeyWrapped');
     });
 
+    it('lets a new person sign up and later log in with only the emailed codes', async () => {
+      const destination = 'new.person@test.local';
+      const emailedCode = async () => {
+        ctx.mailbox.clear();
+        await ctx.http().post('/auth/otp/request').set('Accept-Language', 'en').send({ channel: 'email', destination }).expect(200);
+        return /^\s+(\d{6})$/m.exec(ctx.mailbox.assertSent({ to: destination }).text ?? '')![1];
+      };
+
+      const code = await emailedCode();
+      const signedUp = await ctx.http().post('/auth/otp/verify').send({ channel: 'email', destination, code, name: 'New Person' }).expect(200);
+      expect(signedUp.body).toMatchObject({ isNewUser: true, user: { email: destination, name: 'New Person', role: 'user' } });
+      // A code works once.
+      await ctx.http().post('/auth/otp/verify').send({ channel: 'email', destination, code }).expect(400);
+
+      const loggedIn = await ctx.http().post('/auth/otp/verify').send({ channel: 'email', destination: 'New.Person@Test.local', code: await emailedCode() }).expect(200);
+      expect(loggedIn.body).toMatchObject({ isNewUser: false, user: { id: signedUp.body.user.id } });
+      await ctx.http().get('/me').set({ Authorization: `Bearer ${loggedIn.body.accessToken}` }).expect(200);
+    });
+
+    it('sends the code in a branded email, as HTML and text', async () => {
+      await ctx.http().post('/auth/otp/request').set('Accept-Language', 'en').send({ channel: 'email', destination: 'brand@test.local' }).expect(200);
+      const mail = ctx.mailbox.assertSent({ to: 'brand@test.local' });
+      expect(mail.subject).toBe('Your Daily Vedic Life verification code');
+      expect(mail.from).toMatchObject({ name: 'Daily Vedic Life' });
+      for (const body of [mail.html, mail.text]) {
+        expect(body).toMatch(/\b\d{6}\b/);
+        expect(body).toContain('Daily Vedic Life by Bangladesh Agniveer');
+        expect(body).not.toMatch(/upasona/i);
+      }
+    });
+
     it('rejects a wrong code', async () => {
       await ctx.http().post('/auth/otp/request').send({ channel: 'email', destination: 'wrong@test.local' }).expect(200);
       await ctx.http().post('/auth/otp/verify').send({ channel: 'email', destination: 'wrong@test.local', code: '999999' }).expect(400);

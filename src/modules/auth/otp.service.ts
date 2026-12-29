@@ -5,10 +5,12 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { Mailer } from '@nestjs/mail';
 import { I18nService } from '@nestjs/i18n';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { currentBrand } from '../../common/brand.js';
 import type { Env } from '../../config/env.js';
 import type { Database } from '../../db/database.js';
 import { otpCodes } from '../../db/core.schema.js';
 import type { Locale } from '../../common/localized.js';
+import { otpEmail } from './otp.email.js';
 import { SmsSender } from './sms/sms.sender.js';
 
 export type OtpChannel = 'email' | 'sms';
@@ -47,14 +49,23 @@ export class OtpService {
       expiresAt: new Date(Date.now() + ttl * 1000),
     });
 
-    const args = { code, minutes: Math.ceil(ttl / 60) };
+    const brand = currentBrand(this.config);
+    const args = { app: brand.app, code, minutes: Math.ceil(ttl / 60) };
     if (channel === 'sms') {
       await this.sms.send(destination, this.i18n.translate('otp.sms', { locale, args }));
     } else {
       await this.mailer.send({
         to: destination,
-        subject: this.i18n.translate('otp.emailSubject', { locale }),
-        text: this.i18n.translate('otp.emailBody', { locale, args }),
+        ...otpEmail({
+          brand,
+          lang: locale,
+          code,
+          subject: this.i18n.translate('otp.emailSubject', { locale, args }),
+          heading: this.i18n.translate('otp.emailHeading', { locale }),
+          intro: this.i18n.translate('otp.emailIntro', { locale }),
+          expiry: this.i18n.translate('otp.emailExpiry', { locale, args }),
+          ignore: this.i18n.translate('otp.emailIgnore', { locale }),
+        }),
       });
     }
     return { expiresIn: ttl };

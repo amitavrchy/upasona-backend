@@ -94,10 +94,11 @@ describe('localEmbedding', () => {
 
 describe('systemPrompt', () => {
   it('pins the answer language, the not-found sentence and the scope', () => {
-    const p = systemPrompt('bn', 'NOT FOUND');
+    const p = systemPrompt('bn', 'NOT FOUND', 'Daily Vedic Life');
     expect(p).toContain('Bangla');
+    expect(p).toContain('for Daily Vedic Life,');
     expect(p).toContain('exactly this sentence and nothing else: NOT FOUND');
     expect(p).toMatch(/horoscopes/);
-    expect(systemPrompt('xx', 'n')).toContain('Bangla');
+    expect(systemPrompt('xx', 'n', 'x')).toContain('Bangla');
   });
 });

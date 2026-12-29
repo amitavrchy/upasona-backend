@@ -35,13 +35,14 @@ function fold(line: string) {
   return out.join('\r\n');
 }
 
-export function eventIcs(e: Pick<Event, 'id' | 'title' | 'description' | 'startsAt' | 'endsAt' | 'venue' | 'address' | 'onlineUrl' | 'cancelledAt' | 'updatedAt' | 'recurrence' | 'recurrenceUntil' | 'timezone'>, locale: Locale, url: string) {
+export function eventIcs(e: Pick<Event, 'id' | 'title' | 'description' | 'startsAt' | 'endsAt' | 'venue' | 'address' | 'onlineUrl' | 'cancelledAt' | 'updatedAt' | 'recurrence' | 'recurrenceUntil' | 'timezone'>, locale: Locale, url: string, app: string) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Upasona//Events//EN',
+    `PRODID:-//${icsText(app)}//Events//EN`,
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
+    // Never change the UID: calendars match an already added event by it.
     `UID:${e.id}@upasona.app`,
     `DTSTAMP:${icsDate(e.updatedAt)}`,
     `DTSTART:${icsDate(e.startsAt)}`,
@@ -185,9 +186,9 @@ export class EventsService implements OnModuleInit {
     return rest;
   }
 
-  async ics(idOrSlug: string, locale: Locale, webUrl: string) {
+  async ics(idOrSlug: string, locale: Locale, webUrl: string, app: string) {
     const e = await this.row(idOrSlug);
-    return { ics: eventIcs(e, locale, `${webUrl.replace(/\/$/, '')}/events/${e.slug}`), slug: e.slug };
+    return { ics: eventIcs(e, locale, `${webUrl.replace(/\/$/, '')}/events/${e.slug}`, app), slug: e.slug };
   }
 
   /**
