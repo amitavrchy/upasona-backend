@@ -43,5 +43,5 @@ pnpm lint && pnpm typecheck
 - [Architecture](docs/architecture.md)
 - [ER diagram](docs/er-diagram.md)
 - [API](docs/api.md) and [OpenAPI document](docs/openapi.json)
-- [Deployment](docs/deployment.md)
+- [Deployment](docs/deployment.md), including the nginx headers that rate limiting by visitor IP needs (`TRUSTED_PROXIES`)
 - [Decisions](docs/decisions.md)

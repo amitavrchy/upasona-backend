@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_TRUSTED_PROXIES, parseTrustedProxies } from '../common/http/client-ip.js';
 
 /** The product's public name. Deployments can override it with APP_NAME. */
 export const PRODUCT_NAME = 'Daily Vedic Life';
@@ -92,6 +93,16 @@ export const envSchema = z.object({
   CRAWL_DELAY_MS: z.coerce.number().int().min(0).default(1000),
 
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  /** Proxies (IPs or CIDRs) whose X-Forwarded-For / X-Real-IP are believed. Default: loopback. */
+  TRUSTED_PROXIES: csv
+    .transform((v) => (v.length ? v : DEFAULT_TRUSTED_PROXIES))
+    .superRefine((v, ctx) => {
+      try {
+        parseTrustedProxies(v);
+      } catch (e) {
+        ctx.addIssue({ code: 'custom', message: (e as Error).message });
+      }
+    }),
   MISSED_UPASONA_NUDGE_DELAY_MINUTES: z.coerce.number().int().positive().default(90),
 
   OBSERVE_APP_KEY: z.string().optional(),

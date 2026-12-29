@@ -47,6 +47,26 @@ Every variable is listed and validated in `src/config/env.ts`. The server refuse
 | `FIREBASE_SERVICE_ACCOUNT` | Service account JSON, raw or base64 |
 | `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` | Chatbot. `CHAT_MODEL` defaults to `claude-opus-5-5` |
 | `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET` | Optional. Written by `npx @nestjs/observe link` |
+| `TRUSTED_PROXIES` | Optional. IPs or CIDRs whose `X-Forwarded-For` / `X-Real-IP` are believed. Default `127.0.0.1,::1,::ffff:127.0.0.1`. See [Reverse proxy](#reverse-proxy-nginx) |
+
+## Reverse proxy (nginx)
+In production nginx terminates TLS and proxies `api.dailyvediclife.site` to the API on `127.0.0.1:4100` and `dailyvediclife.site` to Next.js on `127.0.0.1:3100`. The Next.js server also calls the API over loopback for OTP and session requests and relays the visitor's `X-Forwarded-For`.
+
+Rate limits (OTP request/verify, sign-in, donations, the global limit) and the audit log key on the visitor's IP, worked out in `src/common/http/client-ip.ts`:
+
+- If the socket peer is **not** in `TRUSTED_PROXIES`, the peer address is used and `X-Forwarded-For` / `X-Real-IP` are ignored, so a visitor cannot spoof them.
+- If the peer **is** trusted, `X-Forwarded-For` is read right to left, skipping trusted hops; the first untrusted address is the visitor. Entries a visitor adds on the left are never reached. Without `X-Forwarded-For`, `X-Real-IP` is used, then the peer.
+
+Both server blocks need these lines in every `location` that proxies:
+
+```nginx
+proxy_set_header Host              $host;
+proxy_set_header X-Real-IP         $remote_addr;
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+Without them every visitor arrives as `127.0.0.1` and shares one bucket: five OTP requests a minute for the whole site. The default `TRUSTED_PROXIES` fits nginx and Next.js on the same host as the API. If another proxy or load balancer sits in front of nginx (Cloudflare, a cloud LB), add its addresses or CIDRs, e.g. `TRUSTED_PROXIES=127.0.0.1,::1,::ffff:127.0.0.1,10.0.0.0/8`. Never trust `0.0.0.0/0`, and keep port 4100 bound to loopback or firewalled so nobody reaches the API around nginx.
 
 ## Payments
 There is no payment gateway. Donors and members send money to the organisation's own accounts (bKash, Nagad, Rocket, Upay, bank) and enter the transaction ID in the app. Moderators, editors and Super Admins check it against the statement and verify or reject it (`payments` permission). Each app sets its accounts in the admin panel: `donations.paymentAccounts` (falls back to `membership.paymentAccounts`).
@@ -63,7 +83,7 @@ There is no payment gateway. Donors and members send money to the organisation's
 - [ ] TLS everywhere: load balancer, database and Redis.
 - [ ] Secrets in a secrets manager, never in the image.
 - [ ] The bucket is private. Its CORS allows only the admin and client origins: `PUT` for presigned uploads, `GET` and `HEAD` for playback.
-- [ ] `trust proxy` is set for exactly one proxy hop. Adjust it if there are more, or rate limits will key on the wrong IP.
+- [ ] nginx sends `X-Real-IP` and `X-Forwarded-For` (see [Reverse proxy](#reverse-proxy-nginx)), and `TRUSTED_PROXIES` lists exactly the proxies in front of the API, or rate limits will key on the wrong IP.
 - [ ] Database backups and `MASTER_KEY` backups are stored apart.
 - [ ] A super admin account exists only for named people; everyone else gets the narrowest role.
 - [ ] Review the audit log (`/admin/audit`) regularly.
