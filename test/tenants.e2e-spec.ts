@@ -147,7 +147,10 @@ describe('Organisations (multi-tenant) (e2e)', () => {
   it('one organisation never reaches another', async () => {
     const other = await ctx.http().post('/admin/tenants').set(platformAdmin.auth).send({ code: 'seva-sangha', name: 'Seva Sangha', branding: { appName: 'Seva' }, admin: { email: 'head@seva.test' } }).expect(201);
     const S = { 'X-Tenant': 'seva-sangha' };
-    await ctx.http().post('/auth/otp/request').set(S).send({ channel: 'email', destination: 'head@seva.test' }).expect(200);
+    await ctx.http().post('/auth/otp/request').set(S).set('Accept-Language', 'en').send({ channel: 'email', destination: 'head@seva.test' }).expect(200);
+    const mail = ctx.mailbox.assertSent({ to: 'head@seva.test' });
+    expect(mail.subject).toBe('Your Seva verification code');
+    expect(mail.text).toContain('Seva by Seva Sangha');
     const sevaHead = (await ctx.http().post('/auth/otp/verify').set(S).send({ channel: 'email', destination: 'head@seva.test', code: '000000' }).expect(200)).body;
     const shantiHead = await tenantSignUp('head@shanti.test');
     // Tokens only work in the organisation that issued them.

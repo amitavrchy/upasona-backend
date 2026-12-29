@@ -14,10 +14,10 @@ function fontFile(text: string) {
 }
 
 /** A4 landscape certificate with the recipient, test, score, date and a verification code. */
-export async function certificatePdf(o: { name: string; title: string; score: number; code: string; issuedAt: Date; verifyUrl: string }): Promise<Buffer> {
+export async function certificatePdf(o: { app: string; name: string; title: string; score: number; code: string; issuedAt: Date; verifyUrl: string }): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  pdf.setTitle(`Upasona certificate ${o.code}`);
+  pdf.setTitle(`${o.app} certificate ${o.code}`);
   const fonts = new Map<string, PDFFont>();
   const font = async (text: string) => {
     const file = fontFile(text);
@@ -36,7 +36,7 @@ export async function certificatePdf(o: { name: string; title: string; score: nu
     const f = await font(text);
     page.drawText(text, { x: (width - f.widthOfTextAtSize(text, size)) / 2, y, size, font: f, color });
   };
-  await center('Upasona · Sanskrit', height - 110, 18, saffron);
+  await center(`${o.app} · Sanskrit`, height - 110, 18, saffron);
   await center('Certificate of Achievement', height - 160, 34);
   await center('This certifies that', height - 215, 14);
   await center(o.name, height - 265, 30, saffron);

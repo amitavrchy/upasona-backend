@@ -2,7 +2,8 @@
 // its natural key (slug, code, text) first and only inserted when missing, so running it again
 // changes nothing. Run `pnpm db:migrate` first. Not for production content: festival dates, temples,
 // pandits and campaigns here are samples.
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { PRODUCT_NAME } from '../../config/env.js';
 import type { AnyPgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import { S3Disk } from '@nestjs/storage';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -38,6 +39,7 @@ import * as D from './data.js';
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const { db, pool } = createDatabase(url, 2);
+const APP_NAME = process.env.APP_NAME || PRODUCT_NAME;
 const counts: Record<string, number> = {};
 
 type WithId = PgTable & { id: AnyPgColumn };
@@ -84,7 +86,7 @@ async function samplePdf(): Promise<Uint8Array> {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const pages = [
-    ['Isha Upanishad', 'Reading edition (sample)', '', 'Sanskrit text: public domain.', 'Translation: Upasona editorial, CC BY-SA 4.0.'],
+    ['Isha Upanishad', 'Reading edition (sample)', '', 'Sanskrit text: public domain.', `Translation: ${APP_NAME} editorial, CC BY-SA 4.0.`],
     ['Verse 1', '', 'isha vasyam idam sarvam yat kincha jagatyam jagat', 'tena tyaktena bhunjitha ma gridhah kasya svid dhanam', '', 'All this, whatever moves in this moving world, is pervaded', 'by the Lord. Enjoy through renunciation; do not covet', 'anyone’s wealth.'],
     ['Verse 2', '', 'kurvann eveha karmani jijivishech chatam samah', 'evam tvayi nanyatheto ’sti na karma lipyate nare', '', 'Doing one’s work here, one may wish to live a hundred years.', 'So, and not otherwise, action does not bind a person.'],
   ];
@@ -127,13 +129,15 @@ for (const r of D.REGIONS) regionIds[r.code] = await ensure('regions', regions, 
 const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? 'admin@upasona.local').toLowerCase();
 const adminId = await ensure('users', users, eq(users.email, adminEmail), { email: adminEmail, emailVerified: true, name: 'Super Admin', role: 'super_admin', regionId: regionIds.bd });
 
-const editorialSource = await ensure('sources', sources, eq(sources.name, 'Upasona Editorial'), { name: 'Upasona Editorial', license: 'CC-BY-SA-4.0', attribution: 'Upasona editorial team', notes: 'Original text written for the app.' });
+// Databases seeded before the rename keep their source under the old name: reuse it.
+const EDITORIAL = `${APP_NAME} Editorial`;
+const editorialSource = await ensure('sources', sources, inArray(sources.name, [EDITORIAL, 'Upasona Editorial']), { name: EDITORIAL, license: 'CC-BY-SA-4.0', attribution: `${APP_NAME} editorial team`, notes: 'Original text written for the app.' });
 const sanskritSource = await ensure('sources', sources, eq(sources.name, 'Sanskrit source texts (public domain)'), { name: 'Sanskrit source texts (public domain)', license: 'Public domain', attribution: 'Traditional Sanskrit text', notes: 'Original Sanskrit verses; translations are editorial.' });
 const demoSource = await ensure('sources', sources, eq(sources.name, 'Demo data'), { name: 'Demo data', license: 'CC0-1.0', attribution: 'Sample data for development', notes: 'Replace or verify before production.' });
 
 const published = (sourceId: string, license: string, attribution: string) => ({ status: 'published' as const, publishedAt: now, sourceId, license, attribution, createdBy: adminId, updatedBy: adminId });
-const editorial = published(editorialSource, 'CC-BY-SA-4.0', 'Upasona editorial team');
-const scripture = published(sanskritSource, 'CC-BY-SA-4.0', 'Sanskrit text: public domain; translation: Upasona editorial (CC BY-SA 4.0)');
+const editorial = published(editorialSource, 'CC-BY-SA-4.0', `${APP_NAME} editorial team`);
+const scripture = published(sanskritSource, 'CC-BY-SA-4.0', `Sanskrit text: public domain; translation: ${APP_NAME} editorial (CC BY-SA 4.0)`);
 const demo = published(demoSource, 'CC0-1.0', 'Demo data: verify before production');
 
 // ---------- 3.1 Upasona: sessions, a 30-day schedule per region, benefit cards, nudges.
@@ -164,7 +168,7 @@ async function seedVerses(textId: string, chapterTitle: (n: number) => ReturnTyp
     const chapterId = await ensure('scripture_chapters', scriptureChapters, and(eq(scriptureChapters.textId, textId), eq(scriptureChapters.number, v.chapter)), { textId, number: v.chapter, title: chapterTitle(v.chapter) });
     const { commentary, ...verse } = v;
     const verseId = await ensure('scripture_verses', scriptureVerses, and(eq(scriptureVerses.textId, textId), eq(scriptureVerses.chapter, v.chapter), eq(scriptureVerses.number, v.number)), { ...verse, textId, chapterId, sortKey: v.chapter * 1000 + v.number, ...scripture });
-    if (commentary) await ensure('scripture_commentaries', scriptureCommentaries, eq(scriptureCommentaries.verseId, verseId), { verseId, author: 'Upasona editorial note', body: commentary, ...editorial });
+    if (commentary) await ensure('scripture_commentaries', scriptureCommentaries, eq(scriptureCommentaries.verseId, verseId), { verseId, author: `${APP_NAME} editorial note`, body: commentary, ...editorial });
   }
 }
 await seedVerses(gitaId, () => D.L('সাংখ্যযোগ', 'Sankhya Yoga', 'सांख्ययोग'), D.GITA_VERSES);
@@ -214,7 +218,7 @@ for (const [i, c] of [
 ].entries())
   categoryIds[c.slug] = await ensure('library_categories', libraryCategories, eq(libraryCategories.slug, c.slug), { ...c, sortOrder: i });
 await upload('seed/library/isha-upanishad.pdf', samplePdf, 'application/pdf');
-await ensure('library_books', libraryBooks, eq(libraryBooks.slug, 'isha-upanishad-reading-edition'), { slug: 'isha-upanishad-reading-edition', title: D.L('ঈশোপনিষদ — পাঠ সংস্করণ', 'Isha Upanishad: reading edition'), author: 'Upasona editorial', description: D.L('নমুনা পিডিএফ।', 'Sample PDF.'), categoryId: categoryIds.upanishads, tags: ['upanishad', 'sample'], language: 'en', pdfKey: 'seed/library/isha-upanishad.pdf', pageCount: 3, ...scripture });
+await ensure('library_books', libraryBooks, eq(libraryBooks.slug, 'isha-upanishad-reading-edition'), { slug: 'isha-upanishad-reading-edition', title: D.L('ঈশোপনিষদ — পাঠ সংস্করণ', 'Isha Upanishad: reading edition'), author: `${APP_NAME} editorial`, description: D.L('নমুনা পিডিএফ।', 'Sample PDF.'), categoryId: categoryIds.upanishads, tags: ['upanishad', 'sample'], language: 'en', pdfKey: 'seed/library/isha-upanishad.pdf', pageCount: 3, ...scripture });
 
 // ---------- 3.5 Sanskrit: a level-1 course with every exercise type, a certificate test, words.
 const courseId = await ensure('sanskrit_courses', sanskritCourses, eq(sanskritCourses.slug, 'sanskrit-level-1'), { slug: 'sanskrit-level-1', title: D.L('সংস্কৃত ১ম স্তর — দেবনাগরী', 'Sanskrit level 1: Devanagari'), description: D.L('অক্ষর থেকে প্রথম শ্লোক পর্যন্ত।', 'From the first letters to a first verse.'), level: 1, ...editorial });
@@ -275,11 +279,11 @@ for (const f of D.FESTIVALS) {
 }
 
 // ---------- 3.9 Audio: an album with two tracks.
-const albumId = await ensure('audio_albums', audioAlbums, eq(audioAlbums.slug, 'daily-mantras'), { slug: 'daily-mantras', title: D.L('দৈনিক মন্ত্র', 'Daily mantras'), artist: 'Upasona', tags: ['mantra'], ...scripture });
+const albumId = await ensure('audio_albums', audioAlbums, eq(audioAlbums.slug, 'daily-mantras'), { slug: 'daily-mantras', title: D.L('দৈনিক মন্ত্র', 'Daily mantras'), artist: APP_NAME, tags: ['mantra'], ...scripture });
 for (const [i, t] of D.AUDIO_TRACKS.entries()) {
   const audioKey = `seed/audio/${t.slug}.wav`;
   await upload(audioKey, () => toneWav(t.frequency), 'audio/wav');
-  await ensure('audio_tracks', audioTracks, eq(audioTracks.slug, t.slug), { slug: t.slug, albumId, title: t.title, artist: 'Upasona', audioKey, durationSeconds: 4, lyrics: t.lyrics, trackNumber: i + 1, tags: ['mantra'], ...scripture });
+  await ensure('audio_tracks', audioTracks, eq(audioTracks.slug, t.slug), { slug: t.slug, albumId, title: t.title, artist: APP_NAME, audioKey, durationSeconds: 4, lyrics: t.lyrics, trackNumber: i + 1, tags: ['mantra'], ...scripture });
 }
 
 // ---------- Video library: two demo videos (a CC0 nature clip from MDN's examples) until real talks are added.

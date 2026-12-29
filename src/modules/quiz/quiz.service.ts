@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { currentBrand } from '../../common/brand.js';
+import type { Env } from '../../config/env.js';
 import type { Database } from '../../db/database.js';
 import { regions, sources } from '../../db/core.schema.js';
 import { RedisCache } from '../../common/redis/redis.module.js';
@@ -19,6 +22,7 @@ export class QuizService implements OnModuleInit {
     private readonly cache: RedisCache,
     private readonly gamification: GamificationService,
     private readonly scheduler: SchedulerService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   onModuleInit() {
@@ -103,7 +107,7 @@ export class QuizService implements OnModuleInit {
           scheduledDate: date,
           status: 'published',
           publishedAt: new Date(),
-          license: 'Upasona original',
+          license: `${currentBrand(this.config).app} original`,
         })
         .onConflictDoNothing()
         .returning({ id: quizzes.id });

@@ -1,6 +1,6 @@
-# Upasona Backend
+# Daily Vedic Life Backend
 
-This is the NestJS 12 REST API for **Upasona**, a daily Hindu spiritual companion for Bangladesh, India and the diaspora. It serves three apps:
+This is the NestJS 12 REST API for **Daily Vedic Life** (formerly Upasona) by Bangladesh Agniveer, a daily Hindu spiritual companion for Bangladesh, India and the diaspora. It serves three apps:
 - the mobile app (`upasona-mobile`)
 - the client web app (`upasona-client`)
 - the admin panel (`upasona-admin`)
@@ -43,5 +43,5 @@ pnpm lint && pnpm typecheck
 - [Architecture](docs/architecture.md)
 - [ER diagram](docs/er-diagram.md)
 - [API](docs/api.md) and [OpenAPI document](docs/openapi.json)
-- [Deployment](docs/deployment.md)
+- [Deployment](docs/deployment.md), including the nginx headers that rate limiting by visitor IP needs (`TRUSTED_PROXIES`)
 - [Decisions](docs/decisions.md)

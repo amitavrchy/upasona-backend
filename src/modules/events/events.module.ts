@@ -14,6 +14,7 @@ import { divisionOf } from '../../common/scope/division.js';
 import { PrivacyRegistry } from '../privacy/privacy.registry.js';
 import { AdminAccess } from '../rbac/admin-access.decorator.js';
 import type { AuthUser } from '../users/user.types.js';
+import { currentBrand } from '../../common/brand.js';
 import { contentMeta } from '../upasona/upasona.schemas.js';
 import { PAYMENT_METHODS } from '../membership/membership.schema.js';
 import { isoDate } from '../../common/time/dates.js';
@@ -130,7 +131,7 @@ export class EventsPublicController {
   @Get(':id/ics')
   @Public()
   async ics(@Param('id', { schema: idOrSlug }) id: string, @ReqLocale() locale: Locale, @Res() res: Response) {
-    const { ics, slug } = await this.events.ics(id, locale, this.config.get('PUBLIC_WEB_URL', { infer: true }));
+    const { ics, slug } = await this.events.ics(id, locale, this.config.get('PUBLIC_WEB_URL', { infer: true }), currentBrand(this.config).app);
     res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${slug}.ics"` }).send(ics);
   }
 }

@@ -7,9 +7,10 @@ import { and, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'dr
 import type { Database } from '../../db/database.js';
 import { users } from '../../db/core.schema.js';
 import { isForeignKeyViolation, isUniqueViolation } from '../../db/errors.js';
+import { currentBrand } from '../../common/brand.js';
 import type { Env } from '../../config/env.js';
 import { pickText, type Locale } from '../../common/localized.js';
-import { currentTenant, withTenantQuery } from '../../common/tenancy/tenant-context.js';
+import { withTenantQuery } from '../../common/tenancy/tenant-context.js';
 import { memberOf, writeDivision } from '../../common/scope/division.js';
 import { MediaService } from '../media/media.service.js';
 import { memberships } from '../membership/membership.schema.js';
@@ -268,10 +269,6 @@ export class DonationsService {
     return rows.map((r) => ({ ...this.view(r.d), campaignTitle: r.title }));
   }
 
-  private appName() {
-    return currentTenant().tenant?.branding.appName ?? 'Upasona';
-  }
-
   async receipt(id: string, user: AuthUser | null, token: string | undefined, locale: Locale) {
     const [row] = await this.db
       .select({ d: donations, c: donationCampaigns, userName: users.name })
@@ -292,7 +289,7 @@ export class DonationsService {
       amount: `${toMajor(row.d.amount, row.d.currency)} ${row.d.currency}`,
       method: METHOD_NAMES[method] ?? method,
       transactionId: row.d.transactionId ?? row.d.gatewayPaymentId,
-      issuer: this.appName(),
+      issuer: currentBrand(this.config).app,
     });
     return { pdf, filename: `${row.d.receiptNo}.pdf` };
   }
@@ -313,8 +310,9 @@ export class DonationsService {
       });
     }
     if (d.donorEmail) {
+      const brand = currentBrand(this.config);
       await this.mailer
-        .send({ to: d.donorEmail, subject: `${this.appName()} donation receipt ${d.receiptNo}`, text: `Thank you for your donation of ${amount}.\nReceipt ${d.receiptNo}: ${this.receiptUrl(d)}\n` })
+        .send({ to: d.donorEmail, subject: `${brand.app} donation receipt ${d.receiptNo}`, text: `Thank you for your donation of ${amount}.\nReceipt ${d.receiptNo}: ${this.receiptUrl(d)}\n\n--\n${brand.signature}\n` })
         .catch((e: Error) => this.logger.warn(`Receipt email failed: ${e.message}`));
     }
   }
@@ -332,11 +330,12 @@ export class DonationsService {
       });
     }
     if (d.donorEmail) {
+      const brand = currentBrand(this.config);
       await this.mailer
         .send({
           to: d.donorEmail,
-          subject: `${this.appName()}: your donation could not be matched`,
-          text: `We could not match your donation of ${amount} (transaction ${args.trx}).\n${args.reason}\nPlease check the transaction ID and send it again.\n`,
+          subject: `${brand.app}: your donation could not be matched`,
+          text: `We could not match your donation of ${amount} (transaction ${args.trx}).\n${args.reason}\nPlease check the transaction ID and send it again.\n\n--\n${brand.signature}\n`,
         })
         .catch((e: Error) => this.logger.warn(`Rejection email failed: ${e.message}`));
     }

@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { OnEvent } from '@nestjs/event-emitter';
 import { aliasedTable, and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { currentBrand } from '../../common/brand.js';
+import type { Env } from '../../config/env.js';
 import type { Database, Executor } from '../../db/database.js';
 import { regions, users } from '../../db/core.schema.js';
 import { isForeignKeyViolation, isUniqueViolation } from '../../db/errors.js';
@@ -121,6 +124,7 @@ export class MembershipService implements OnModuleInit {
     private readonly notifications: NotificationsService,
     private readonly scheduler: SchedulerService,
     private readonly cache: RedisCache,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   onModuleInit() {
@@ -426,8 +430,10 @@ export class MembershipService implements OnModuleInit {
       .where(eq(memberPayments.id, paymentId));
     if (!row) throw new NotFoundException('Payment not found');
     if (row.p.status !== 'verified' || !row.p.receiptNo) throw new ConflictException('A receipt is issued once the payment is verified');
+    const issuer = currentBrand(this.config).app;
     const pdf = await simpleReceiptPdf({
-      title: `Upasona membership dues receipt ${row.p.receiptNo}`,
+      issuer,
+      title: `${issuer} membership dues receipt ${row.p.receiptNo}`,
       heading: 'Membership dues receipt',
       rows: [
         ['Receipt no.', row.p.receiptNo],
