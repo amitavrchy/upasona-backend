@@ -103,7 +103,10 @@ jobs:
   # Only a main commit that passed every gate reaches the server. SSM Run Command runs
   # deploy/deploy.sh from that exact commit; it rolls back and fails if /health does not come up.
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # DISABLED (old AWS infra via SSM Run Command): production now runs on the apps-prod EC2 server (dailyvediclife.site).
+    # Kept for reference only; the deploy-ec2 job below deploys to apps-prod instead.
+    # original condition: if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: false
     needs: [check, audit, supply-chain, secrets, loader-guard, sast]
     runs-on: ubuntu-latest
     concurrency:
@@ -141,3 +144,49 @@ jobs:
             [ "$S" = Success ] && exit 0 || exit 1
           done
           echo "timed out"; exit 1
+
+  # Deploy to the production EC2 server apps-prod (https://api.dailyvediclife.site/health) over SSH.
+  # The deploy key is restricted on the server to: deploy backend [<sha>] (forced command).
+  deploy-ec2:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [check, audit, supply-chain, secrets, loader-guard, sast]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-ec2-backend
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Deploy backend at this commit
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "unexpected sha: $SHA"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "deploy backend $SHA"
+          rm -f ~/.ssh/deploy_key
+
+      - name: Smoke test https://api.dailyvediclife.site/health
+        run: |
+          set -uo pipefail
+          url="https://api.dailyvediclife.site/health"
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+            echo "attempt $i: $url -> $code"
+            if [[ "$code" =~ ^(2|3)[0-9][0-9]$ ]]; then exit 0; fi
+            sleep 6
+          done
+          echo "smoke test failed: $url did not return 2xx/3xx"
+          exit 1
